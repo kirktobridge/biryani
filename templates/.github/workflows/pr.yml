@@ -1,0 +1,44 @@
+# Checks every pull request. Biryani then reviews and merges the ones it opened.
+name: PR
+
+on:
+  pull_request:
+
+concurrency:
+  group: pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # Your project's own checks. Keep the name "checks": Biryani looks for it.
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      # Optional: save pictures of the app in an artifact named "screenshots", and
+      # the reviewer looks at them.
+
+  loop:
+    needs: checks
+    if: ${{ !cancelled() }}
+    uses: kirktobridge/biryani/.github/workflows/review.yml@v1
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      actions: write
+    with:
+      checks: ${{ needs.checks.result }}
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}

@@ -1,0 +1,7 @@
+{
+  "max_usage": 70,
+  "back_to_back": true,
+  "projects": {
+    "kirktobridge/scheddy": {}
+  }
+}
