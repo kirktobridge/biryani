@@ -1,0 +1,9 @@
+{
+  "node": 24,
+  "setup": ["npm ci"],
+  "commands": ["npm test", "npm run build"],
+  "always_block": [],
+  "site": "",
+  "live_workflow": "",
+  "feedback_note": "This page may be public, so leave out private details."
+}

@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Merges a pull request that passed, or hands it to you.
+set -e
+repo="repos/$GITHUB_REPOSITORY"
+hand_over() {
+  echo "::notice::$1"
+  # Being assigned is what sends you the notification.
+  gh api "$repo/issues/$PR/assignees" -f "assignees[]=$GITHUB_REPOSITORY_OWNER" --silent
+  exit 0
+}
+if [[ "$AUTO_MERGE" != true ]]; then hand_over 'Ready for you to merge.'; fi
+# Claude must never change its own rules or automation unseen.
+files=$(gh api --paginate "$repo/pulls/$PR/files?per_page=100" --jq '.[] | .filename, (.previous_filename // empty)')
+if grep -qE '(^|/)(\.github|\.claude)/|(^|/)CLAUDE\.md$|^docs/AUTOMATION\.md$' <<< "$files"; then
+  hand_over "This changes Claude's instructions or automation, so you decide."
+fi
+# The sha makes sure what merges is exactly what was reviewed.
+if ! merged=$(gh api -X PUT "$repo/pulls/$PR/merge" -f merge_method=merge -f "sha=$SHA" --jq .sha); then
+  hand_over 'GitHub refused the merge. If it conflicts with main, the next build run fixes it.'
+fi
+echo "sha=$merged" >> "$GITHUB_OUTPUT"
+gh api -X DELETE "$repo/git/refs/heads/$BRANCH" --silent || true

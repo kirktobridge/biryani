@@ -1,0 +1,38 @@
+# Keeps the backlog moving, with Biryani: https://github.com/kirktobridge/biryani
+name: Build next backlog item
+
+on:
+  workflow_dispatch:
+    inputs:
+      item:
+        description: 'Backlog item, e.g. B-17 (blank = whatever is next)'
+        type: string
+      minutes:
+        description: 'Most minutes Claude may work (blank = 50, which is also the maximum)'
+        type: string
+      timer:
+        description: 'Treat this as a timed run, e.g. started by a home server'
+        type: boolean
+        default: false
+  issues:
+    types: [opened, closed]
+  # Times are UTC. GitHub often starts these late, so they are only a backup.
+  schedule:
+    - cron: '17 */2 * * *'
+
+jobs:
+  loop:
+    uses: kirktobridge/biryani/.github/workflows/build.yml@v1
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      checks: read
+      actions: write
+      id-token: write
+    with:
+      item: ${{ inputs.item || '' }}
+      minutes: ${{ inputs.minutes || '' }}
+      timer: ${{ inputs.timer || false }}
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
