@@ -222,8 +222,8 @@ pick('unrelated check ignored',noclaude,prs=P(),chk=[{'name':'spellchecks','conc
 # .github/biryani.json: the project's settings.
 ST=script('settings').replace('$(dirname "$0")','$BIRYANI/scripts').replace('"$here/policy.sh"','bash "$here/policy.sh"')
 def settings(name,j,want): res.append(run(ST,name,[('biryani.json',j if isinstance(j,str) else json.dumps(j))],want=lambda r,o,l,t:want(r,open(t+'/out').read() if os.path.exists(t+'/out') else '')))
-settings('settings: full',{'node':24,'commands':['npm test','npm run build'],'always_block':['a wider\nscope'],'site':'https://s/','live_workflow':'live.yml'},lambda r,x:r.returncode==0 and 'node=24\n' in x and 'tools=,Bash(npm test),Bash(npm run build)\n' in x and 'rules<<BIRYANI_END\n- a wider scope\nBIRYANI_END' in x and 'max_usage=70' in x)
-settings('settings: empty is fine',{},lambda r,x:r.returncode==0 and 'node=\n' in x and 'tools=\n' in x)
+settings('settings: full',{'node':24,'commands':['npm test','npm run build'],'always_block':['a wider\nscope'],'site':'https://s/','live_workflow':'live.yml'},lambda r,x:r.returncode==0 and 'node=24\n' in x and 'Bash(gh issue comment:*),Bash(npm test),Bash(npm run build)"\n--disallowedTools "Bash(gh pr merge' in x and 'rules<<BIRYANI_END\n- a wider scope\nBIRYANI_END' in x and 'max_usage=70' in x)
+settings('settings: empty is fine',{},lambda r,x:r.returncode==0 and 'node=\n' in x and 'Bash(gh issue comment:*)"\n' in x)
 settings('settings: not JSON','{oops',lambda r,x:r.returncode==1 and x=='')
 settings('settings: unsafe command',{'commands':['npm test),Bash(rm *']},lambda r,x:r.returncode==1 and x=='')
 res.append(run(AK,'no site: no broken link',[('commits/M',{'parents':[{'sha':'P'}]}),('ref=P',B4),('ref=M','## Done\n\n| B-20 | Rituals | | ✅ 2026-12-28 |\n')],{**E,'MERGED':'M','SITE':''},want=lambda r,o,l,t:r.returncode==0 and 'live site' not in open(t+'/ask.md').read()))

@@ -136,11 +136,7 @@ jobs:
             Stop by ${{ steps.ready.outputs.wrap_up }} UTC (check with `date -u`). If the item
             isn't finished by then, commit, push, and end without a pull request. The next
             run carries on from your branch.
-          claude_args: &claude_args |
-            --model opus
-            --max-turns 250
-            --allowedTools "Skill,Edit,Write,Bash(date:*),Bash(git add:*),Bash(git commit:*),Bash(git push -u origin HEAD),Bash(git push origin HEAD),Bash(gh pr create:*),Bash(gh pr view:*),Bash(gh pr comment:*),Bash(gh issue comment:*)${{ steps.settings.outputs.tools }}"
-            --disallowedTools "Bash(gh pr merge:*),Bash(git push --force:*),Bash(git push -f:*),Bash(git push origin main:*),Bash(git push origin HEAD:main)"
+          claude_args: ${{ steps.settings.outputs.claude_args }}
 
       - name: Fix the open pull request
         id: fix
@@ -170,7 +166,7 @@ jobs:
             short: carry on from its work. If nothing is left to change, push an empty
             commit, because that is what starts the checks. Stop by
             ${{ steps.ready.outputs.wrap_up }} UTC (check with `date -u`).
-          claude_args: *claude_args
+          claude_args: ${{ steps.settings.outputs.claude_args }}
 
       - name: Turn playtest feedback into backlog items
         if: steps.go.outputs.mode == 'triage'
@@ -210,7 +206,7 @@ jobs:
             Last, always comment on issue #${{ steps.pick.outputs.issue }} with
             `gh issue comment`: a short list of what became of each piece of feedback,
             including anything you left out and why.
-          claude_args: *claude_args
+          claude_args: ${{ steps.settings.outputs.claude_args }}
 
       # Read-only: it only writes the questions. The next step posts them.
       - name: Prepare the playtest questions
