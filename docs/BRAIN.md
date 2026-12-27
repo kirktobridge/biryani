@@ -18,20 +18,36 @@ Biryani gets a **conductor**: a small script that runs often, looks at every pro
 
 1. Read the Claude usage once, not once per project.
 2. Ask each project whether there is work, without starting a build.
-3. Pick a project by its share, and start its run.
+3. Pick a project by the rules below, and start its run.
 
 `policy.json` would grow with it, for example:
 
 ```json
 {
   "max_usage": 70,
-  "keep_for_me": { "weekdays 18:00-23:00": 50 },
   "projects": {
-    "kirktobridge/scheddy": { "share": 3 },
-    "kirktobridge/another": { "share": 1 }
+    "kirktobridge/scheddy": { "priority": "normal", "share": 3 },
+    "kirktobridge/another": { "priority": "normal", "share": 1 },
+    "kirktobridge/urgent": { "priority": "high" }
   }
 }
 ```
+
+### Whose turn is it?
+
+Decided 2026-12-27: priorities and shares, both.
+
+1. **Leave out** projects that are paused, have nothing to build, or are waiting for
+   your feedback. What they would have used goes to the others, so nothing sits idle.
+   They don't save it up for later.
+2. **Priority first.** A project with `high` goes before `normal`, and `normal` before
+   `low`. A lower one gets its turn when nothing above it has work.
+3. **Then shares.** Between projects with the same priority, a share of 3 gets about
+   three times as much as a share of 1. Leaving it out means 1.
+
+Without either setting, projects simply take turns.
+
+No hours are kept free for your own use of Claude. `max_usage` is enough for now.
 
 Projects would stop starting their own next run and tell the conductor they're done.
 In the code that is one place: `scripts/start-next.sh`. The limits already come from
@@ -51,6 +67,6 @@ nothing at all.
 
 ## Open questions
 
-- Fixed shares, priorities, or both?
-- Should some hours or days be kept free for your own use of Claude?
-- When a project is waiting for your feedback, does its share go to the others?
+- What does a share count: runs, or how much of the Claude limit they used? Runs are
+  simple, but one big item can use as much as ten small ones.
+- Where does the conductor remember what each project has had?
