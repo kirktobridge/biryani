@@ -1,0 +1,64 @@
+# A test, called from another repo: can Claude work there when the workflow and its
+# instructions live here? It pushes a throwaway branch, checks it, and deletes it.
+name: Probe
+
+on:
+  workflow_call:
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN:
+        required: true
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      id-token: write
+    env:
+      BRANCH: biryani-probe/${{ github.run_id }}
+    steps:
+      - name: Show which version of the workflow is running
+        env:
+          CALLER: ${{ github.workflow_ref }}
+          SHARED_REPO: ${{ job.workflow_repository }}
+          SHARED_REF: ${{ job.workflow_ref }}
+          SHARED_SHA: ${{ job.workflow_sha }}
+        run: |
+          echo "PROBE caller=$CALLER"
+          echo "PROBE shared repo='$SHARED_REPO' ref='$SHARED_REF' sha='$SHARED_SHA'"
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: kirktobridge/biryani
+          ref: ${{ job.workflow_sha || 'main' }}
+          path: .biryani
+          persist-credentials: false
+      - run: |
+          echo '.biryani/' >> .git/info/exclude
+          git switch -c "$BRANCH"
+      - name: Run Claude with the shared plugin
+        continue-on-error: true
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          allowed_bots: github-actions
+          plugin_marketplaces: ./.biryani
+          plugins: loop@biryani
+          prompt: Run the Biryani probe with the loop:probe skill. Do only what it says.
+          claude_args: |
+            --model haiku
+            --max-turns 15
+            --allowedTools "Skill,Read,Write,Bash(git add:*),Bash(git commit:*),Bash(git push origin HEAD)"
+      - name: Check the result, then clean up
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          repo="repos/$GITHUB_REPOSITORY"
+          word=$(gh api "$repo/contents/biryani-probe.txt?ref=$BRANCH" -H 'Accept: application/vnd.github.raw+json' || true)
+          author=$(gh api "$repo/commits/$BRANCH" --jq .commit.author.name || true)
+          gh api -X DELETE "$repo/git/refs/heads/$BRANCH" --silent || true
+          echo "PROBE word='$word' author='$author'" | tee -a "$GITHUB_STEP_SUMMARY"
+          [[ "$word" == basmati ]]

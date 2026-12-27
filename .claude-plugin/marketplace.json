@@ -1,0 +1,7 @@
+{
+  "name": "biryani",
+  "owner": { "name": "kirktobridge" },
+  "plugins": [
+    { "name": "loop", "source": "./plugins/loop", "description": "Instructions for the development loop" }
+  ]
+}
