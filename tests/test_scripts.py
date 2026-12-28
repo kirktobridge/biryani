@@ -66,11 +66,12 @@ pick('pr 4 rounds',lambda r,o,l,t:o==['mode=stop'] and 'labels[]=needs-you' in l
 pick('pr needs-you',noclaude,prs=P(labels=['needs-you']),chk=bad)
 pick('triage',lambda r,o,l,t:o[0]=='mode=triage' and 'issue=8' in o and open(t+'/feedback.md').read().split()==['love','it'],issues=iss('closed'),one=me('bot body','NONE','Bot'),com=[me('love it'),me('evil','NONE')])
 pick('only strangers -> builds',lambda r,o,l,t:'triaged' in l and o[0]=='mode=new',issues=iss('closed'),one=me('b','NONE','Bot'),com=[me('evil','NONE')])
-pick('empty, first playtest',lambda r,o,l,t:o==['mode=ask'] and 'title=' not in l,bl=EMPTY)
-pick('empty, playtest open',lambda r,o,l,t:o==['mode=stop'] and 'title=' not in l,bl=EMPTY,issues=iss('open'))
+offers=lambda r,o,l,t:o==['mode=stop'] and l.count('title=Ready to playtest')==1 and 'lock' in l and 'biryani:ready' in open(t+'/ready.md').read()
+pick('empty: offers a playtest, no Claude',offers,bl=EMPTY)
+pick('empty, playtest open',lambda r,o,l,t:o==['mode=stop'] and '-f title' not in l,bl=EMPTY,issues=iss('open'),com=[me('hi')])
 pick('empty, skipped, nothing new',lambda r,o,l,t:o==['mode=stop'] and 'title=' not in l,bl=EMPTY,issues=iss('closed','triaged'))
 m=[{'title':'feat: trips','number':9,'merged_at':'2026-12-29T00:00:00Z','head':{'ref':'auto/run-3'}}]
-def show(r,o,l,t): return o==['mode=ask'] and 'Trash' not in open(t+'/notes.md').read()
+def show(r,o,l,t): return o==['mode=stop'] and 'Trash' not in open(t+'/ready.md').read()
 pick('blocked only -> playtest with question',show,bl=BLOCK,issues=iss('closed','triaged'),closed=m)
 pick('broken backlog',lambda r,o,l,t:r.returncode==1,bl='# nope')
 M=script('merge'); E={'PR':'5','SHA':'s','BRANCH':'auto/run-1','AUTO_MERGE':'true'}
@@ -102,8 +103,8 @@ pick('review fails 4x -> fix',lambda r,o,l,t:o[0]=='mode=fix',prs=P(),chk=rv,att
 pick('held runs are not rounds',lambda r,o,l,t:o[0]=='mode=fix',prs=P(),chk=bad,rounds=2,held=3)
 for m_,ok_ in (('08',1),('51',0),('0',0),('5;x',0)): pick('minutes '+m_,lambda r,o,l,t,ok_=ok_:(r.returncode==0)==bool(ok_),env={'MINUTES':m_})
 gb=[{'user':{'type':'Bot','login':'github-actions[bot]'},'author_association':'NONE','body':'old'},{'user':{'type':'Bot','login':'github-actions[bot]'},'author_association':'NONE','body':'ok\n<!-- follow-ups -->\n- Trash day blocks trips (#9)'}]
-pick('playtest collects notes',lambda r,o,l,t:o==['mode=ask'] and open(t+'/notes.md').read()=='- Trash day blocks trips (#9)\n' and '(#9)' in open(t+'/shipped.md').read(),bl=EMPTY,closed=m,com=gb)
-pick('playtest without notes',lambda r,o,l,t:r.returncode==0 and o==['mode=ask'] and open(t+'/notes.md').read()=='',bl=EMPTY,closed=m)
+
+
 G=script('check-usage')
 def usage(code,name,st,f,w,want,get=(),**env):
     pre=f"printf '#!/bin/bash\\necho status={st}\\necho five_hour={f}\\necho week={w}\\n' > $BIRYANI/scripts/claude-usage.sh\n"
@@ -165,23 +166,24 @@ ask('no ask when dropped','## Done\n\n| B-20 | Rituals | | ✂️ no |\n',lambda
 ask('no ask when partly shipped',B4,lambda r,o,l,t:r.returncode==0 and 'title=' not in l)
 one=iss('open','one-item')
 pick('open try-it issue does not stop building',lambda r,o,l,t:o[0]=='mode=new',issues=one)
-pick('open try-it issue does not stop playtest',lambda r,o,l,t:o==['mode=ask'],issues=one,bl=EMPTY)
+pick('open try-it issue does not stop the offer',offers,issues=one,bl=EMPTY)
 pick('closed try-it is sorted',lambda r,o,l,t:o[0]=='mode=triage',issues=iss('closed','one-item'),one={'user':{'type':'User','login':'x'},'author_association':'OWNER','body':'hi'},com=[me('nice')])
 BLK='## Open\n\n| B-90 | Rituals | L | | ask | OK to build? Options: Yes; No (recommended) |\n\n## Done\n'
-pick('held items: asks instead of building',lambda r,o,l,t:o==['mode=ask'] and 'B-90' in open(t+'/open.tsv').read(),bl=BLK)
+pick('held items: offers instead of building',offers,bl=BLK)
 bot={'type':'Bot','login':'github-actions[bot]'}; own={'type':'User','login':'o'}
 def I(st,labels,user=bot,assoc='NONE',body=''): return [{'number':8,'state':st,'created_at':'2026-12-28T00:00:00Z','user':user,'author_association':assoc,'body':body,'labels':[{'name':x} for x in labels]}]
-pick('question issue: not asked twice',lambda r,o,l,t:o==['mode=ask'] and open(t+'/open.tsv').read()=='',issues=I('open',['playtest','one-item','question'],body='**B-90: x**'),bl=BLK)
+
 pick('form is sorted while open',lambda r,o,l,t:o[0]=='mode=triage' and 'idea' in open(t+'/feedback.md').read(),issues=I('open',['playtest','feedback'],own,'OWNER'),one=me('idea'))
 pick('stranger form ignored',lambda r,o,l,t:o[0]=='mode=new',issues=I('open',['playtest','feedback'],own,'NONE'),one=me('evil','NONE'))
-pick('stranger form does not block playtest',lambda r,o,l,t:o==['mode=ask'],issues=I('open',['playtest','feedback'],own,'NONE'),one=me('evil','NONE'),bl=EMPTY)
+pick('stranger form does not block the offer',offers,issues=I('open',['playtest','feedback'],own,'NONE'),one=me('evil','NONE'),bl=EMPTY)
 pick('sorted form left alone',lambda r,o,l,t:o[0]=='mode=new',issues=I('open',['playtest','feedback','triaged'],own,'OWNER'),one=me('idea'))
 pick('ticks alone count',lambda r,o,l,t:o[0]=='mode=triage',issues=I('closed',['playtest']),one={'user':bot,'author_association':'NONE','body':'hi\n- [x] **A**: b'})
 pick('all unticked, no comment: skipped',lambda r,o,l,t:o[0]=='mode=new' and 'triaged' in l,issues=I('closed',['playtest']),one={'user':bot,'author_association':'NONE','body':'hi\n- [ ] **A**: b'})
-OP=script('open-playtest')
+OP=script('post-playtest')
 RZ={'build':[{'title':'Show "ignored" days','why':'cheap\nand $(clear) `x`'}],'questions':[{'id':'','question':'Holidays?','detail':'E.g. a standup.','options':['Ignore','Keep'],'recommended':'Keep'}],'dropped':[{'note':'Sig','why':'rare'}]}
 SEED="printf -- '- feat: x (#9)\\n' > $RUNNER_TEMP/shipped.md; printf -- '- note (#9)\\n' > $RUNNER_TEMP/notes.md; printf 'B-90\\tRituals\\tOK to build?\\n' > $RUNNER_TEMP/open.tsv\n"
-def op(name,result,want): res.append(run(SEED+OP,name,[],{'RESULT':result},want=lambda r,o,l,t:r.returncode==0 and 'title=Playtest time' in l and 'lock' in l and want(open(t+'/issue.md').read())))
+TRY='printf "11\\tDark theme\\n" > $RUNNER_TEMP/tryits.tsv; printf "**Dark theme** (#11)\\n\\n> too blue\\n" > $RUNNER_TEMP/said.md\n'
+def op(name,result,want,state='open',seed=''): res.append(run(SEED+'touch $RUNNER_TEMP/tryits.tsv $RUNNER_TEMP/said.md\n'+seed+OP,name,[('issues/8',{'state':state})],{'RESULT':result,'ISSUE':'8'},want=lambda r,o,l,t:r.returncode==0 and want(open(t+'/issue.md').read() if os.path.exists(t+'/issue.md') else '') and (state!='open' or ('title=Playtest time' in l and 'your playtest is ready' in l))))
 def full(b):
     if '-v' in sys.argv: print(b)
     return '- [x] **Show "ignored" days**: cheap and $(clear) `x`' in b and '- [ ] Keep (recommended)' in b and '- [ ] Ignore\n' in b and '**B-90** Rituals: OK to build?' in b and 'Notes I would drop' in b and 'reviewer noticed' not in b and '**Broken**' in b
@@ -230,5 +232,52 @@ res.append(run(AK,'no site: no broken link',[('commits/M',{'parents':[{'sha':'P'
 def prep(name,env,seed,want): res.append(run('git init -q -b main; git config user.name a; git config user.email a@a; git commit -q --allow-empty -m x\n'+seed+script('prepare'),name,[],env,want=want))
 prep('prepare: new item',{'MODE':'new','BRANCH':'auto/run-1'},"echo '{\"setup\":[\"echo one > one\",\"echo two > two\"]}' > settings.json\n",lambda r,o,l,t:r.returncode==0 and os.path.exists(t+'/two') and any(x.startswith('wrap_up=') for x in o))
 prep('prepare: failed setup stops',{'MODE':'new','BRANCH':'auto/run-1'},"echo '{\"setup\":[\"false\",\"echo two > two\"]}' > settings.json\n",lambda r,o,l,t:r.returncode!=0 and not os.path.exists(t+'/two'))
-prep('prepare: playtest needs no setup',{'MODE':'ask','BRANCH':''},"touch shipped.md notes.md open.tsv; echo '{\"setup\":[\"false\"]}' > settings.json\n",lambda r,o,l,t:r.returncode==0 and os.path.exists(t+'/.feedback/open.tsv'))
+prep('prepare: playtest needs no setup',{'MODE':'ask','BRANCH':''},"touch shipped.md notes.md open.tsv said.md; echo '{\"setup\":[\"false\"]}' > settings.json\n",lambda r,o,l,t:r.returncode==0 and os.path.exists(t+'/.feedback/open.tsv'))
+# The playtest issue: ready -> starting -> started -> closed.
+import time
+GEN=['playtest']; TRYS=['playtest','one-item']
+def ready(ticked): return subprocess.run(['bash','-c','source '+ROOT+'/scripts/playtest-state.sh; ready_text'],env={**os.environ,'GITHUB_REPOSITORY_OWNER':'o'},text=True,capture_output=True).stdout.replace('- [ ] **Start','- [x] **Start' if ticked else '- [ ] **Start')
+def started(hours,text='Q&A\n- [x] a\n- [ ] b\n',changed=False):
+    m=subprocess.run(['bash','-c','source '+ROOT+'/scripts/playtest-state.sh; fingerprint'],input=text,text=True,capture_output=True).stdout.strip()
+    return (text.replace('- [ ] b','- [x] b') if changed else text)+f'\n<!-- biryani:started {int(time.time()-hours*3600)} {m} -->\n'
+def G(body,st='open',**k): return [{**I(st,GEN,body=body)[0],'closed_at':'2026-12-29T00:00:00Z',**k}]
+def T1(n=11,title='Try it: Dark theme',labels=TRYS): return [{**I('open',labels)[0],'number':n,'title':title}]
+asks=lambda r,o,l,t:o==['mode=ask','issue=8']
+holds=lambda r,o,l,t:o==['mode=stop'] and 'under way' in r.stdout
+builds=lambda r,o,l,t:o[0]=='mode=new'
+pick('waiting for Start does not stop building',builds,issues=G(ready(False)))
+pick('waiting for Start, nothing to build',lambda r,o,l,t:o==['mode=stop'] and 'title=' not in l,issues=G(ready(False)),bl=EMPTY)
+pick('Start ticked: Q&A before the next item',asks,issues=G(ready(True)))
+pick('Start answered: still asks',asks,issues=G('x\n<!-- biryani:starting -->\n'))
+pick('Start waits for a pull request',lambda r,o,l,t:o==['mode=stop'] and 'waiting for its checks' in r.stdout,issues=G(ready(True)),prs=P())
+pick('Start is not held up by a stuck pull request',asks,issues=G(ready(True)),prs=P(labels=['needs-you']))
+pick('Start: feedback is sorted first',lambda r,o,l,t:o[0]=='mode=triage' and 'issue=9' in o,issues=G(ready(True))+[{**I('closed',TRYS)[0],'number':9}],com=[me('nice')])
+pick('Start: item by hand still wins',builds,issues=G(ready(True)),env={'ITEM':'B-17','BY_HAND':'true'})
+pick('Start by a stranger in their own issue: ignored',builds,issues=[{**G(ready(True))[0],'user':own}])
+pick('collects notes',lambda r,o,l,t:asks(r,o,l,t) and open(t+'/notes.md').read()=='- Trash day blocks trips (#9)\n' and '(#9)' in open(t+'/shipped.md').read(),issues=G(ready(True)),closed=m,com=gb)
+pick('no notes',lambda r,o,l,t:r.returncode==0 and asks(r,o,l,t) and open(t+'/notes.md').read()=='',issues=G(ready(True)),closed=m)
+pick('question issue: not asked twice',lambda r,o,l,t:asks(r,o,l,t) and open(t+'/open.tsv').read()=='',issues=G(ready(True))+[{**I('open',['playtest','one-item','question'],body='**B-90: x**')[0],'number':12,'title':'Questions'}],bl=BLK)
+pick('gathers try-its, with your words only',lambda r,o,l,t:asks(r,o,l,t) and open(t+'/tryits.tsv').read()=='11\tDark theme\n' and '> too\n> blue' in open(t+'/said.md').read() and 'evil' not in open(t+'/said.md').read(),issues=G(ready(True))+T1(),com=[me('too\nblue'),me('evil','NONE')])
+pick('gathers a try-it without comments',lambda r,o,l,t:asks(r,o,l,t) and '11' in open(t+'/tryits.tsv').read() and open(t+'/said.md').read()=='',issues=G(ready(True))+T1())
+pick('leaves question issues alone',lambda r,o,l,t:asks(r,o,l,t) and open(t+'/tryits.tsv').read()=='',issues=G(ready(True))+T1(labels=TRYS+['question']))
+pick('leaves a very long try-it alone',lambda r,o,l,t:asks(r,o,l,t) and open(t+'/tryits.tsv').read()=='',issues=G(ready(True))+T1(),com=[me('x'*20001)])
+pick('playtest under way: no building',holds,issues=G(started(1)))
+pick('playtest under way: feedback waits',holds,issues=G(started(1))+[{**I('closed',TRYS)[0],'number':9}],com=[me('nice')])
+pick('playtest under way: item by hand still works',builds,issues=G(started(1)),env={'ITEM':'B-17','BY_HAND':'true'})
+pick('a day later, untouched: Start box is back',lambda r,o,l,t:builds(r,o,l,t) and 'title=Ready to playtest' in l,issues=G(started(25)))
+pick('a day later, you ticked something: kept',lambda r,o,l,t:builds(r,o,l,t) and 'title=' not in l,issues=G(started(25,changed=True)))
+pick('a day later, you commented: kept',lambda r,o,l,t:builds(r,o,l,t) and 'title=' not in l,issues=G(started(25)),com=[me('hm')])
+pick('old list becomes a Start box',lambda r,o,l,t:builds(r,o,l,t) and 'title=Ready to playtest' in l,issues=G('old\n- [x] **A**: b'))
+pick('closed after the Q&A: sorted',lambda r,o,l,t:o[0]=='mode=triage',issues=G(started(1),'closed'),one={'user':bot,'author_association':'NONE','body':started(1)})
+pick('closed instead of starting: skipped',lambda r,o,l,t:builds(r,o,l,t) and 'triaged' in l,issues=G(ready(True),'closed'),one={'user':bot,'author_association':'NONE','body':ready(True)})
+old=[{'merged_at':'2026-12-28T12:00:00Z','title':'feat: y','number':9,'head':{'ref':'auto/run-1'}}]
+pick('skipped round: not offered again',lambda r,o,l,t:o==['mode=stop'] and 'title=' not in l,issues=[{**G(ready(False),'closed')[0],'labels':[{'name':'playtest'},{'name':'triaged'}]}],bl=EMPTY,closed=old)
+pick('new work after a skipped round: offered',offers,issues=[{**G(ready(False),'closed',closed_at='2026-12-28T06:00:00Z')[0],'labels':[{'name':'playtest'},{'name':'triaged'}]}],bl=EMPTY,closed=old)
+op('Q&A takes over try-its',json.dumps(RZ),lambda b:'Try these first' in b and '- Dark theme (#11)' in b and '> too blue' in b and 'biryani:started' in b,seed=TRY)
+op('closed before the Q&A was ready',json.dumps(RZ),lambda b:b=='',state='closed')
+res.append(run(SEED+'touch $RUNNER_TEMP/said.md\n'+TRY+OP,'closes the try-its it took over',[('issues/8',{'state':'open'})],{'RESULT':'','ISSUE':'8'},want=lambda r,o,l,t:'issues/11 -f state=closed' in l and 'issues/11/labels -f labels[]=triaged' in l))
+SP=script('start-playtest')
+def st(name,body,want): res.append(run(SP,name,[('issues/8',{'body':body})],{'ISSUE':'8'},want=want))
+st('answers Start',ready(True),lambda r,o,l,t:r.returncode==0 and 'biryani:starting' in open(t+'/starting.md').read() and 'PATCH' in l)
+st('Start unticked again',ready(False),lambda r,o,l,t:r.returncode==0 and 'PATCH' not in l)
 print(f'{sum(map(bool,res))} of {len(res)} cases passed'); sys.exit(not all(res))

@@ -15,7 +15,7 @@ on:
         type: boolean
         default: false
   issues:
-    types: [opened, closed]
+    types: [opened, edited, closed]
   # Times are UTC. GitHub often starts these late, so they are only a backup.
   schedule:
     - cron: '17 */2 * * *'
