@@ -240,6 +240,17 @@ def prep(name,env,seed,want): res.append(run('git init -q -b main; git config us
 prep('prepare: new item',{'MODE':'new','BRANCH':'auto/run-1'},"echo '{\"setup\":[\"echo one > one\",\"echo two > two\"]}' > settings.json\n",lambda r,o,l,t:r.returncode==0 and os.path.exists(t+'/two') and any(x.startswith('wrap_up=') for x in o))
 prep('prepare: failed setup stops',{'MODE':'new','BRANCH':'auto/run-1'},"echo '{\"setup\":[\"false\",\"echo two > two\"]}' > settings.json\n",lambda r,o,l,t:r.returncode!=0 and not os.path.exists(t+'/two'))
 prep('prepare: playtest needs no setup',{'MODE':'ask','BRANCH':''},"touch shipped.md notes.md open.tsv said.md; echo '{\"setup\":[\"false\"]}' > settings.json\n",lambda r,o,l,t:r.returncode==0 and os.path.exists(t+'/.feedback/open.tsv'))
+# Merging main before Claude starts. "both" changes the same line on both sides.
+def behind_main(name,mode,main,mine,want,setup='true',do='true',then=''):
+    seed=f"git commit -q --allow-empty -m y; printf 'top\\nend\\n' > j; echo 1 > p; git add j p; git commit -qm base; git switch -qc auto/run-1; {mine}; git add j p; git commit -qm mine; git switch -q main; {main}; git add j p; git commit -qm theirs; git update-ref refs/remotes/origin/main HEAD; git switch -q auto/run-1; echo '{{\"setup\":[\"{setup}\"]}}' > settings.json\n"
+    res.append(run('git init -q -b main; git config user.name a; git config user.email a@a\n'+seed+'('+script('prepare')+')\n'+do+then,name,[('pulls?state=all',[])],{'MODE':mode,'BRANCH':'auto/run-1','START':'auto/run-1','GH_TOKEN':'t'},want=lambda r,o,l,t:want(r,o,lambda c:subprocess.run(["bash","-ec",c],cwd=t,text=True,capture_output=True).stdout.strip(),t)))
+A_,M_="printf 'top\\nmine\\nend\\n' > j","printf 'top\\ntheirs\\nend\\n' > j"
+for mo in('fix','resume'):
+    behind_main(f'prepare {mo}: main is merged in',mo,'echo 2 > p',A_,lambda r,o,q,t:r.returncode==0 and q('cat p j')=='2\ntop\nmine\nend' and q('git merge-base --is-ancestor origin/main HEAD && echo yes')=='yes' and 'start='+q('git rev-parse HEAD') in o)
+    behind_main(f'prepare {mo}: a clash is left for Claude',mo,M_,A_,lambda r,o,q,t:r.returncode==0 and q('git diff --name-only --diff-filter=U')=='j' and 'clashes with this branch in: j' in r.stdout and any(x.startswith('wrap_up') for x in o))
+    behind_main(f'prepare {mo}: clash, nothing done: not saved',mo,M_,A_,lambda r,o,q,t:r.returncode==0 and 'Nothing new to save' in r.stdout and 'saved=yes' not in o,then='\n'+SV)
+behind_main('prepare: the project is installed without conflict markers','fix',M_,A_,lambda r,o,q,t:r.returncode==0 and q('cat seen')=='0',setup="grep -c theirs j > seen || true")
+behind_main('prepare: Claude can finish the merge with add and commit','fix',M_,A_,lambda r,o,q,t:r.returncode==0 and q('git status --porcelain j p')=='' and q('git merge-base --is-ancestor origin/main HEAD && echo yes')=='yes' and q('cat j')=='top\nmine\ntheirs\nend',do="printf 'top\\nmine\\ntheirs\\nend\\n' > j; git add j; git commit -q --no-edit")
 # The playtest issue: ready -> starting -> started -> closed.
 import time
 GEN=['playtest']; TRYS=['playtest','one-item']

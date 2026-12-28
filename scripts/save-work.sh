@@ -14,6 +14,11 @@ if [[ "$MODE" != fix ]]; then
 else
   message="wip: unfinished fix (run $GITHUB_RUN_ID)"
 fi
+# Only the clash with main that prepare.sh left, which the next run finds again by itself.
+if [[ -f "$RUNNER_TEMP/clash" ]] && git rev-parse --quiet --verify MERGE_HEAD > /dev/null &&
+  [[ "$(git diff HEAD | git hash-object --stdin)" == "$(< "$RUNNER_TEMP/clash")" ]]; then
+  echo 'Nothing new to save.'; exit 0
+fi
 note="Saved automatically because the run ended first. The commits before this say what's done."
 if [[ -n "$(git ls-files --unmerged)" ]]; then note="$note Cut off while merging: some files still have conflict markers."; fi
 g add -A

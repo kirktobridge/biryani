@@ -13,7 +13,8 @@ every project shares. [Scheddy](https://github.com/kirktobridge/scheddy) is the 
 Picking and building items, reviews that ask for changes, fixing them, merging, runs
 starting the next run, saving and resuming unfinished work, retrying after a failure,
 updating the live site, sorting feedback into the backlog, questions before building,
-and a UAT from start to finish.
+a UAT from start to finish, releasing `v1` with the button, and Scheddy updating itself
+from it.
 
 ## Built, not seen for real
 
@@ -22,26 +23,26 @@ and a UAT from start to finish.
 - Stopping to ask for help after repeated failures
 - The feedback form
 - **Talk through an idea**: the interview, and its backlog change merging by itself
-- **The Release button**, and going back to an earlier release
-- **Projects updating themselves**, and the one issue when something is left for the owner
+- Going back with the Release button, and Release refusing a version that doesn't fit
+- The one issue when a project is behind
+- Sorting out a clash with `main`: a script now merges `main` before Claude starts. Before
+  that Claude was told to, but wasn't allowed to, so every clash ended up with the owner
+  ([Scheddy #76](https://github.com/kirktobridge/scheddy/pull/76))
 
-Tried on GitHub on 2026-12-28, on a throwaway branch: a workflow's built-in token can
-create a version label and move it both ways, also when workflow files changed in
-between. And GitHub refuses to start a run for each mismatch that Release looks for.
-The release and update scripts also ran there, with a made-up label and a stand-in
-project. Not tried yet: the button itself, and an update inside a real build run.
+Tried on GitHub on 2026-12-28 with throwaway labels and branches: going back and forward
+again with the release script, and GitHub refusing to start a run for each mismatch that
+Release looks for.
 
 ## Next, in order
 
 1. **First real playtest**: Start on
    [Scheddy #44](https://github.com/kirktobridge/scheddy/issues/44), once its backlog
    is empty. Check that everything worked, and fix what didn't.
-2. **`v1`**: press Release, then point Scheddy at `v1` and turn on `auto_update`.
-3. **A setup command and a second project.** The real test of "reusable". Project not
+2. **A setup command and a second project.** The real test of "reusable". Project not
    picked yet. The command can use `sync-files.py`, which works on any folder.
-4. **Improve the interview from real use.** It's the idea-to-backlog pipeline. If it holds
+3. **Improve the interview from real use.** It's the idea-to-backlog pipeline. If it holds
    up, Biryani probably replaces the owner's older Consultant project.
-5. **[The brain](BRAIN.md)**: share usage between projects. Only matters with two.
+4. **[The brain](BRAIN.md)**: share usage between projects. Only matters with two.
 
 Parked: a [private live view](BRAIN.md), and a daily check-in that books feedback time.
 
