@@ -65,6 +65,27 @@ nothing at all.
 - **The key:** starting runs in other repos needs a key with Actions access to all of
   them. That is more power than today's key has, so it belongs in one place only.
 
+## Idea: watch it work, live
+
+*Parked 2026-12-27.* A private screen that shows what Claude is doing right now in every
+project, like looking over its shoulder at a terminal. Either of these would do:
+
+- **A page on the home server**, open in a browser tab.
+- **A Rainmeter skin** on the desktop, always in view: project, current step, last few
+  lines, and how much of the Claude limit is used.
+
+What we know so far:
+
+- Biryani hides Claude's output today. The action's `show_full_output` setting would show
+  it on GitHub's run page, but anyone can read that page in a public repo, and it can
+  include keys and file contents.
+- So the run would send its lines to the home server as it works. The server needs a safe
+  way to receive them, such as a tunnel, and a key only the runs have.
+- The page and the skin can both read from the server, so build that part first.
+- It costs no Claude usage: a script passes on what Claude has already written.
+
+Still to decide: everything Claude sees, or only what it says and the name of each step?
+
 ## Open questions
 
 - What does a share count: runs, or how much of the Claude limit they used? Runs are
