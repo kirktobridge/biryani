@@ -5,7 +5,8 @@ run, and asks you to try things when it needs to.
 
 ## One run
 
-[build.yml](../.github/workflows/build.yml) starts with a plain script,
+Each run first [brings the project up to date with Biryani](#versions-and-updates).
+Then [build.yml](../.github/workflows/build.yml) runs a plain script,
 [decide.sh](../scripts/decide.sh), that takes the first of these that applies. Before
 using Claude, it checks how much of your plan is left:
 
@@ -90,6 +91,38 @@ write gets lost.
 | Send the feedback form during a playtest | It's sorted after you close the playtest |
 | Tick Start, then walk away | After 24 hours building goes on. The Start box comes back, unless you had ticked or written something |
 
+## Versions and updates
+
+Projects point at a label, `v1`, instead of an exact version. Nothing you merge here
+reaches them until you press **Release** (Actions → Release → Run workflow):
+
+1. It runs all the tests.
+2. It checks that `v1` still fits every project's workflow files. GitHub refuses to
+   start a run that needs a permission, secret or required input the project doesn't
+   give, and then the loop would stop without telling you. If anything doesn't fit, it
+   says what, and moves nothing.
+3. It names this version `v1.0`, `v1.1` and so on, and moves `v1` to it.
+
+**To go back**, press Release and fill in an earlier one, such as `v1.2`. It gets the same
+check, because a project may already use something the earlier version doesn't have.
+
+Each project then updates itself at the start of its next run, with a plain script:
+
+| What | How |
+|---|---|
+| Workflows, scripts and Claude's instructions | Always come from `v1` |
+| The issue types, and Biryani's part of CLAUDE.md | Written to the project's `main` in one commit, if they differ and `auto_update` is on |
+| The project's workflow files | Never changed for you: the loop isn't allowed to |
+| Backlog, settings, tests, the rest of CLAUDE.md | Never touched |
+
+Those updates have no pull request of their own: pressing Release was your OK. If
+something is left for you, such as `auto_update` being off, a workflow file that lacks
+something new, or a `v2`, you get **one** issue. It closes by itself once it's sorted
+out. If you close it, you won't hear about the same thing again.
+
+**The promise:** moving `v1` never needs a change to a project's workflow files. Anything
+that does becomes `v2`, and projects on `v1` keep running as they are.
+
 ## Limits
 
 - Automatic runs skip their turn at `max_usage` in [policy.json](../policy.json), and
@@ -104,13 +137,14 @@ write gets lost.
   on one item, you're asked to take a look. To drop an unfinished item, delete its branch.
 - After two failures in a row, automatic runs stop and you're assigned the "A build run
   failed" issue. Close it to carry on. Running out of usage doesn't count as a failure.
-- Changes to `.github/`, `.claude/` or CLAUDE.md are never merged for you.
+- Changes Claude makes to `.github/`, `.claude/` or CLAUDE.md are never merged for you.
 
 ## Names Biryani relies on
 
 - The default branch is `main`, and the backlog is `docs/BACKLOG.md`.
 - The project's checks are a job named `checks`.
 - `auto/…` branches belong to the loop.
+- Biryani's part of CLAUDE.md sits between `<!-- biryani:start` and `<!-- biryani:end -->`.
 
 ## Good to know
 

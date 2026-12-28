@@ -1,0 +1,45 @@
+# The Release button: Actions -> Release -> Run workflow. Moves the version that
+# projects point at, such as v1, and refuses if that would stop any of them.
+# What it checks: scripts/release.sh
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Leave empty to release main. To go back, an earlier release, e.g. v1.2'
+        type: string
+        default: ''
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  # An earlier release passed its tests back then, so going back doesn't wait for them.
+  test:
+    if: github.ref == 'refs/heads/main' && inputs.version == ''
+    uses: ./.github/workflows/test.yml
+
+  release:
+    needs: test
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' &&
+      (needs.test.result == 'success' || (inputs.version != '' && needs.test.result == 'skipped'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # to move the label
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0 # with every label
+          persist-credentials: false
+      - name: Check every project, then move the label
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: scripts/release.sh

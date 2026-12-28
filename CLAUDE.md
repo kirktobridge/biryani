@@ -21,7 +21,11 @@ changing anything:
 - `scripts/`: the logic. `decide.sh` picks what a run does
 - `plugins/loop/`: the `loop:interview`, `loop:backlog` and `loop:ship` instructions Claude follows.
   Raise the version in `plugin.json` when they change
-- `templates/`: what a new project copies
+- `templates/`: what a new project copies once and then owns
+- `synced/`: what Biryani owns inside every project. `sync-files.py` fills it in and
+  `sync.sh` runs it at the start of each run
+- `compat/v1/`: the workflow files that projects on `v1` use. `check-workflows.py` compares
+  them with a new version, in the tests and in `release.sh`
 - `policy.json`: limits, read live from `main` by every project
 
 ## Checks
@@ -33,10 +37,15 @@ changing anything:
 
 ## Gotchas
 
-- **Merge pull requests here with a merge commit, not squash.** Until `v1` exists,
-  projects point at an exact commit, and squashing would leave that commit off `main`.
-- **A change here reaches a project only when its version is updated**, in both
-  `build-next.yml` and `pr.yml`. `policy.json` is the exception.
+- **Moving `v1` must never need a change to a project's workflow files:** no new
+  permission, secret or required input, and nothing they fill in may go away or change
+  type. GitHub refuses to start such a run, and the loop stops without a word. The tests
+  catch it. Never edit `compat/v1/` to get them to pass: that change is `v2`.
+- **When a project's workflow files change, copy them to `compat/v1/<project>/`.**
+- **A change here reaches projects when the owner presses Release**, not when it's merged.
+  `policy.json` is the exception: it counts right away.
+- The version number is set in one place: the `@v1` in `templates/.github/workflows/`.
+- **Merge pull requests here with a merge commit, not squash.**
 - Everything is public: repos, issues and run logs. No keys, real calendar data or
   personal details in any of them.
 - The action hides Claude's output in the run log. To debug, compare the step times,

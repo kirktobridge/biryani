@@ -36,6 +36,9 @@ STATUS = {
     "start":    "built",
     "checkin":  "planned",
     "comments": "you",
+    # versions
+    "release":  "built",
+    "update":   "built",
 }
 
 # ---- 2. Boxes: x, y, width, height, title, smaller text (\n = new line) ----
@@ -64,6 +67,9 @@ NODES = {
     "comments": (724, 734, 130, 146, "You comment\nand close\nthe issue", ""),
     "uat":      (894, 767, 120, 80, "UAT", "one feature,\n'ask me' items"),
     "site":     (1050, 767, 90, 80, "Live site", ""),
+
+    "release":  (36, 734, 146, 62, "Release button", "tests, moves v1"),
+    "update":   (36, 826, 146, 62, "Self-update", "before each run"),
 }
 
 # ---- 3. Groups: x, y, width, height, title, smaller text, title x ----------
@@ -71,6 +77,7 @@ GROUPS = [
     (24, 92, 1128, 140, "Intake", "you decide what's worth building", 44),
     (24, 280, 170, 200, "Trigger", "", 40),
     (274, 280, 878, 354, "The loop", "runs by itself", 464),
+    (24, 690, 170, 214, "Biryani versions", "", 40),
     (274, 690, 878, 214, "Feedback", "you judge what a machine can't", 474),
 ]
 
@@ -83,7 +90,7 @@ EDGES = [
 
     ([(178, 354), (294, 354)],),
     ([(178, 430), (294, 430)],),
-    ([(294, 580), (194, 580)], "too many\ntries", 234, 552),
+    ([(294, 580), (194, 580)], "too many\ntries", 229, 548),
 
     ([(414, 366), (464, 366)], "work", 437, 352),
     ([(584, 366), (634, 366)], "yes", 607, 352),
@@ -95,6 +102,9 @@ EDGES = [
     ([(918, 408), (918, 580)], "problems", 952, 494, "join"),
     ([(714, 510), (714, 580)], "", 0, 0, "join"),
     ([(464, 580), (414, 580)],),
+
+    ([(109, 796), (109, 826)],),
+    ([(182, 857), (262, 857), (262, 500), (294, 500)],),
 
     ([(354, 610), (354, 734)], "nothing left", 398, 662),
     ([(1110, 408), (1110, 767)],),
