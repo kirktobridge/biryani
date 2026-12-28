@@ -41,12 +41,12 @@ def P(state='clean',labels=()): return [{'number':5,'head':{'ref':'auto/run-1','
 POLICY={'max_usage':70,'back_to_back':True,'projects':{}}
 def run(code,name,get=(),env={},refuse=False,want=None):
     t=tempfile.mkdtemp(); open(t+'/gh','w').write(FAKE); os.chmod(t+'/gh',0o755)
-    os.makedirs(t+'/biryani'); subprocess.run(['cp','-r',ROOT+'/scripts',ROOT+'/policy.json',t+'/biryani'],check=True); json.dump(POLICY,open(t+'/policy.json','w'))
+    os.makedirs(t+'/biryani'); subprocess.run(['cp','-r']+[ROOT+'/'+x for x in ('scripts','policy.json','synced','templates')]+[t+'/biryani'],check=True); json.dump(POLICY,open(t+'/policy.json','w'))
     json.dump({'get':list(get),'refuse':refuse},open(t+'/fix','w')); open(t+'/log','w')
     e={**os.environ,'PATH':t+':'+os.environ['PATH'],'FIX':t+'/fix','LOG':t+'/log','RUNNER_TEMP':t,'BIRYANI':t+'/biryani','REVIEW_WORKFLOW':'pr.yml','BUILD_WORKFLOW':'build-next.yml','PAUSED':'false','SITE':'https://o.github.io/r/','NOTE':'Keep it public-safe.','SHARED_REPO':'x/y','POLICY_URL':'file://'+t+'/policy.json','GITHUB_OUTPUT':t+'/out','GITHUB_STEP_SUMMARY':t+'/sum','GITHUB_REPOSITORY':'o/r','GITHUB_REPOSITORY_OWNER':'o','GITHUB_RUN_ID':'77','GITHUB_EVENT_NAME':'schedule','BY_HAND':'false','MAX_ROUNDS':'4','MINUTES':'50','MAX_SHIFTS':'6','ITEM':'',**env}
     r=subprocess.run(['bash','-e','-c',code],env=e,cwd=t,text=True,capture_output=True)
     out=open(t+'/out').read().split() if os.path.exists(t+'/out') else []
-    ok=want(r,out,open(t+'/log').read(),t); print('ok  ' if ok else 'FAIL',name,out,r.stdout.strip()[-110:],'' if ok else r.stderr)
+    ok=want(r,out,open(t+'/log').read(),t); print('ok  ' if ok else 'FAIL',name,out,r.stdout.strip()[-110:].replace('\n',' / '),'' if ok else r.stderr)
     return ok
 S=script('decide'); res=[]
 def pick(name,want,held=0,stuck=[],wip=[],wipprs=[],shifts=[],prc=[],attempt=1,prs=[],info=None,chk=[],rounds=1,issues=[],one={},com=[],bl=BL,closed=[],**k):
@@ -315,4 +315,150 @@ check('UAT check: no cases',{'B-20.md':head_},bad_('there are no cases'))
 check('UAT check: too many',{'B-20.md':head_+''.join(ok_case%n for n in range(1,7))},bad_('6 cases'))
 check('UAT check: empty parts',{'B-20.md':'# UAT: x\n\n## 1. A\n**Do:**\n**Judge:** fine\n'},bad_('no **Do:**','no **Judge:**','no **Only you because:**','no **Claude checked:**'))
 check('UAT check: badly numbered',{'B-20.md':head_+ok_case%2},bad_('numbered'))
+
+# ---- Versions: sync-files.py, sync.sh, check-workflows.py and release.sh ----
+import re,shutil
+from pathlib import Path
+def sh(c,cwd,**env): return subprocess.run(['bash','-ec',c],cwd=cwd,env={**os.environ,**env},text=True,capture_output=True,check=True).stdout.strip()
+def tell(name,ok,why=''): res.append(bool(ok)); print('ok  ' if ok else 'FAIL',name,'' if ok else why)
+IDENT='git config user.name a; git config user.email a@a;'
+SET={'name':'Scheddy','auto_update':True,'feedback_note':'Say "hi": leave out # private\ndetails.'}
+def project(settings=SET,claude='# Mine\n\nKeep this.\n',flows=ROOT+'/compat/v1/scheddy'):
+    d=Path(tempfile.mkdtemp()); shutil.copytree(flows,d/'.github/workflows'); (d/'docs').mkdir()
+    (d/'.github/biryani.json').write_text(json.dumps(settings)); (d/'docs/BACKLOG.md').write_text(BL)
+    if claude is not None: (d/'CLAUDE.md').write_bytes(claude.encode())
+    return d
+def files(d): return {p.relative_to(d).as_posix():p.read_bytes() for p in Path(d).rglob('*') if p.is_file() and '.git' not in p.relative_to(d).parts}
+def syncf(d,*a): r=subprocess.run([ROOT+'/scripts/sync-files.py',str(d),'--repo','o/r',*a],text=True,capture_output=True); return r,(json.loads(r.stdout) if r.returncode==0 else {})
+OWNED=['.github/ISSUE_TEMPLATE/config.yml','.github/ISSUE_TEMPLATE/feedback.yml','CLAUDE.md']
+d=project(); old=files(d)
+r,o=syncf(d,'--check'); tell('sync files: --check changes nothing',o.get('changed')==OWNED and files(d)==old,r)
+r,o=syncf(d); now=files(d); md=now['CLAUDE.md'].decode()
+tell('sync files: writes what Biryani owns',o=={'changed':OWNED,'problems':[]} and set(now)-set(old)==set(OWNED[:2]),r)
+tell('sync files: nothing else is touched',all(now[k]==v for k,v in old.items() if k!='CLAUDE.md') and md.startswith('# Mine\n\nKeep this.\n\n<!-- biryani:start'))
+tell('sync files: everything is filled in',not any(b'{{' in now[k] for k in OWNED) and 'builds Scheddy\n' in md and '--branch v1 ' in md,md)
+tell('sync files: a second time finds nothing',syncf(d)[1]=={'changed':[],'problems':[]})
+import yaml
+form=yaml.safe_load(now[OWNED[1]]); link=yaml.safe_load(now[OWNED[0]])['contact_links'][0]['url']
+tell('sync files: the reminder is safe in the form',form['body'][0]['attributes']['value'].endswith('Say "hi": leave out # private details.'),form)
+tell('sync files: the chat link is right','repositories=o/r,kirktobridge/biryani&' in link and 'idea%20for%20Scheddy%2C' in link,link)
+(d/'CLAUDE.md').write_text(md.replace('## New ideas','## Changed by hand')+'\nAfter.\n'); r,o=syncf(d)
+tell('sync files: only its own part is put back',o['changed']==['CLAUDE.md'] and (d/'CLAUDE.md').read_text()==md+'\nAfter.\n')
+for n,cut in(('no end','<!-- biryani:end -->'),('no start',md[md.index('<!-- biryani:start'):md.index('\n## New')])):
+    (d/'CLAUDE.md').write_text(md.replace(cut,'')); was=(d/'CLAUDE.md').read_bytes(); r,o=syncf(d)
+    tell('sync files: damaged markers, '+n,o['changed']==[] and 'damaged' in o['problems'][0] and (d/'CLAUDE.md').read_bytes()==was)
+(d/'CLAUDE.md').write_text(md+md); tell('sync files: section there twice',syncf(d)[1]['problems'])
+d=project(claude='# Mine\r\n\r\nKeep.\r\n'); syncf(d); b=(d/'CLAUDE.md').read_bytes()
+tell('sync files: Windows line ends stay',b.startswith(b'# Mine\r\n\r\nKeep.\r\n\r\n<!--') and b.count(b'\n')==b.count(b'\r\n') and syncf(d)[1]['changed']==[])
+d=project({},claude=None); r,o=syncf(d); tell('sync files: no CLAUDE.md, no name, no note',o['changed']==OWNED and (d/'CLAUDE.md').read_text().startswith('<!-- biryani:start') and 'builds r\n' in (d/'CLAUDE.md').read_text())
+r,o=syncf(project({'name':'x --> y {{z}}'})); tell('sync files: odd name refused',r.returncode==1 and '"name"' in r.stderr)
+
+# sync.sh against a real repo that stands in for the project on GitHub.
+MARK='<!-- biryani:behind '
+def sync(name,want,settings=SET,tags='v1 v1.0',env={},issues=[],ready_=False,hook=None,sub=None):
+    d=project(settings)
+    if sub: p=d/'.github/workflows/build-next.yml'; p.write_text(p.read_text().replace(*sub))
+    if ready_: syncf(d)
+    h=tempfile.mkdtemp(); sh(f'git init -q -b main; {IDENT} git add -Af; git commit -qm base; git clone -q --bare . {h}/p.git; git clone -q --bare . {h}/b.git; cd {h}/b.git; for t in {tags}; do git tag $t; done',d)
+    head=sh('git rev-parse HEAD',h+'/p.git')
+    if hook: Path(h+'/p.git/hooks/update').write_text('#!/bin/sh\n'+hook); os.chmod(h+'/p.git/hooks/update',0o755)
+    pre=f"export GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0=url.{h}/p.git.insteadOf GIT_CONFIG_VALUE_0=https://github.com/o/r.git GIT_CONFIG_KEY_1=url.{h}/b.git.insteadOf GIT_CONFIG_VALUE_1=https://github.com/kirktobridge/biryani.git\ncat > settings.json <<'X1'\n{json.dumps(settings)}\nX1\n"
+    def chk(r,o,l,t):
+        log=sh('git log --format=%s%x09%an main',h+'/p.git').split('\n'); changed=sh('git show --name-only --format= main',h+'/p.git').split('\n')
+        body=open(t+'/behind.md').read() if os.path.exists(t+'/behind.md') else ''
+        return want(r,l,log,changed,body)
+    res.append(run(pre+script('sync'),name,[('labels=biryani-update',issues)],{'GH_TOKEN':'t','SHARED_REPO':'kirktobridge/biryani','VERSION_SHA':head,**env},want=chk))
+def said(n,st,body): return {'number':n,'state':st,'user':bot,'body':body}
+quiet=lambda l:'title=' not in l and 'PATCH' not in l
+sync('sync: one commit on main, nothing to report',lambda r,l,log,ch,b:r.returncode==0 and log[0]=="chore: update Biryani's files to v1.0\tgithub-actions[bot]" and ch==OWNED and quiet(l))
+sync('sync: up to date, no commit',lambda r,l,log,ch,b:r.returncode==0 and log[0].startswith('base') and quiet(l),ready_=True)
+sync('sync: off, only tells you',lambda r,l,log,ch,b:r.returncode==0 and log[0].startswith('base') and l.count('title=')==1 and 'lock' in l and 'can be updated' in b and '`CLAUDE.md`' in b and MARK in b,settings={**SET,'auto_update':False})
+for typo in('true',1,None): sync(f'sync: {typo!r} is not on',lambda r,l,log,ch,b:log[0].startswith('base') and 'title=' in l,settings={**SET,'auto_update':typo})
+sync('sync: paused',lambda r,l,log,ch,b:r.returncode==0 and log[0].startswith('base') and l=='',env={'PAUSED':'true'})
+sync('sync: v2 is out: one issue',lambda r,l,log,ch,b:l.count('title=')==1 and '`v2` of Biryani is out' in b and 'stays on `v1`' in b,tags='v1 v1.0 v2 v2.0',ready_=True)
+sync('sync: workflow file is behind',lambda r,l,log,ch,b:l.count('title=')==1 and 'instead of `v1`' in b and 'can be updated' not in b,ready_=True,sub=('build.yml@v1','build.yml@abc123'))
+sync('sync: main refuses the update: says so',lambda r,l,log,ch,b:r.returncode==0 and log[0].startswith('base') and 'refused the automatic update' in b,hook='exit 1\n')
+sync('sync: a merge landed in between: second try works',lambda r,l,log,ch,b:r.returncode==0 and log[0].startswith('chore: update') and quiet(l),hook='[ -e ran ] || { touch ran; exit 1; }\n')
+import hashlib
+def mark_(*lines): return MARK+hashlib.sha256(''.join(x+'\n' for x in lines).encode()).hexdigest()[:12]+' -->'
+V2=mark_('Version `v2` of Biryani is out. This project stays on `v1`, and keeps working, until its workflow files point at the new one.')
+two=dict(tags='v1 v2',ready_=True)
+sync('sync: already said: not again',lambda r,l,log,ch,b:r.returncode==0 and quiet(l),issues=[said(5,'open','x\n'+V2)],**two)
+sync('sync: closed by you: not again',lambda r,l,log,ch,b:r.returncode==0 and quiet(l),issues=[said(5,'closed','x\n'+V2)],**two)
+sync('sync: something else is behind now: same issue',lambda r,l,log,ch,b:'title=' not in l and 'PATCH repos/o/r/issues/5' in l and V2 in b,issues=[said(5,'open',MARK+'other -->')],**two)
+sync('sync: sorted out: closes the issue',lambda r,l,log,ch,b:'PATCH repos/o/r/issues/5 -f state=closed' in l and 'title=' not in l,issues=[said(5,'open',V2)],ready_=True)
+sync('sync: sorted out before: left alone',lambda r,l,log,ch,b:quiet(l),issues=[said(5,'closed','All up to date again.')],ready_=True)
+
+# check-workflows.py. Each "breaks" case but the last two was tried on GitHub.
+def version_of(changes={}):
+    d=Path(tempfile.mkdtemp())
+    for x in ('.github','scripts','templates','synced','compat','policy.json'): (shutil.copytree if os.path.isdir(f'{ROOT}/{x}') else shutil.copy)(f'{ROOT}/{x}',d/x)
+    for f,subs in changes.items():
+        text=(d/f).read_text()
+        for a,b in subs: assert a in text,(f,a); text=text.replace(a,b,1)
+        (d/f).write_text(text)
+    return d
+B_,R_='.github/workflows/build.yml','.github/workflows/review.yml'
+ENV={k:v for k,v in os.environ.items() if k!='SHARED_REPO'}
+def flows(what,new,proj,*a): return subprocess.run([sys.executable,ROOT+'/scripts/check-workflows.py',what,str(new),str(proj),*a],env=ENV,text=True,capture_output=True)
+copies=sorted(Path(ROOT,'compat/v1').iterdir())
+for c in copies+[Path(ROOT,'templates/.github/workflows')]: r=flows('breaks',ROOT,c); tell(f'the promise: v1 still runs {c.relative_to(ROOT)}',r.returncode==0,r.stdout+r.stderr)
+r=flows('behind',ROOT,ROOT+'/compat/v1/scheddy'); tell('workflows: nothing is behind',r.returncode==0 and not r.stdout.strip(),r)
+COPY=ROOT+'/compat/v1/scheddy'
+NEEDS={
+ 'a new permission':({B_:[('      id-token: write\n','      id-token: write\n      packages: read\n')]},'"packages: read"'),
+ 'more of a permission':({B_:[('      checks: read\n','      checks: write\n')]},'"checks: write"'),
+ 'all permissions':({B_:[('    permissions:\n      contents: read\n      issues: write\n','    permissions: read-all\n')]},'everything'),
+ 'a new required input':({R_:[('      build_workflow:\n','      extra:\n        type: string\n        required: true\n        default: x\n      build_workflow:\n')]},'"extra"'),
+ 'an input that is gone':({B_:[('      timer:\n','      timed:\n')]},'"timer"'),
+ 'a new required secret':({B_:[('    secrets:\n','    secrets:\n      KEY:\n        required: true\n')]},'KEY'),
+ 'a secret that is gone':({R_:[('      CLAUDE_CODE_OAUTH_TOKEN:\n        required: true\n','      OTHER:\n        required: false\n')]},'CLAUDE_CODE_OAUTH_TOKEN'),
+ 'an input of another kind':({B_:[('        type: boolean','        type: string')]},'as string instead of boolean'),
+ 'a new box in the build workflow':({'scripts/start-next.sh':[("-F 'inputs[timer]=true'","-F 'inputs[timer]=true' -f 'inputs[mode]=x'")]},'"mode"'),
+}
+for n,(c,word) in NEEDS.items():
+    r=flows('breaks',version_of(c),COPY,'--previous',ROOT); tell('breaks: '+n,r.returncode==1 and word in r.stdout and len(r.stdout.strip().split('\n'))==1,r.stdout+r.stderr)
+moved=version_of(); (moved/R_).unlink(); r=flows('breaks',moved,COPY); tell('breaks: a workflow that is gone',r.returncode==1 and "doesn't have" in r.stdout,r)
+OPT={B_:[('      review_workflow:\n','      extra:\n        type: string\n        default: x\n      review_workflow:\n'),('    secrets:\n','    secrets:\n      KEY:\n        required: false\n')]}
+r=flows('breaks',version_of(OPT),COPY,'--previous',ROOT); tell('does not break: optional input and secret',r.returncode==0,r)
+r=flows('breaks',ROOT,project(flows=ROOT+'/.github/workflows')/'.github/workflows'); tell('nothing runs on Biryani: not a pass',r.returncode==2,r)
+less=project(); p=less/'.github/workflows/build-next.yml'; p.write_text(p.read_text().replace('    types: [opened, edited, closed]','    types: [closed]').replace("      timer: ${{ inputs.timer || false }}\n",''))
+r=flows('behind',ROOT,less/'.github/workflows'); tell('behind: says what is missing','`timer`' in r.stdout and 'edited, opened' in r.stdout and len(r.stdout.strip().split('\n'))==2,r.stdout)
+
+# release.sh in a real copy of Biryani. The stand-in for `gh` writes down which labels it moves.
+def release(name,want,then={},version='',live=None,after=None,first=False,tag_now=None,unreadable=False,nocopy=False):
+    b=version_of(); (b/'policy.json').write_text(json.dumps({'projects':{'o/scheddy':{}}}))
+    if nocopy: shutil.rmtree(b/'compat/v1/scheddy'); shutil.copytree(COPY,b/'compat/v1/another')
+    sh(f'git init -q -b main; {IDENT} git add -Af; git commit -qm one',b)
+    if not first: sh('git tag v1.0; git tag v1',b)
+    if then:
+        for f,subs in then.items():
+            for x,y in subs: q=b/f; assert x in q.read_text(); q.write_text(q.read_text().replace(x,y,1))
+        sh('git commit -qam "feat: two"',b)
+    if tag_now: sh(f'git tag {tag_now}; git tag -f v1',b)
+    if after: sh(after,b)
+    p=project(); live and [(p/'.github/workflows'/f).write_text((p/'.github/workflows'/f).read_text().replace(x,y)) for f,x,y in live]
+    sh(f'git init -q -b main; {IDENT} git add -Af; git commit -qm p',p)
+    ids=dict(zip(('one','head'),sh('git rev-list --max-parents=0 HEAD; git rev-parse HEAD',b).split()))
+    pre=f"unset SHARED_REPO; export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=url.{p if not unreadable else '/nowhere'}.insteadOf GIT_CONFIG_VALUE_0=https://github.com/o/scheddy.git; cd {b}; scripts/release.sh"
+    res.append(run(pre,name,[],{'VERSION':version,'GITHUB_SHA':ids['head'],'GITHUB_REPOSITORY':'x/y'},want=lambda r,o,l,t:want(r,l,ids,open(t+'/sum').read())))
+new_=lambda l,n,sha:f'refs -f ref=refs/tags/{n} -f sha={sha}' in l
+move=lambda l,sha:f'-X PATCH repos/x/y/git/refs/tags/v1 -f sha={sha} -F force=true' in l
+none=lambda r,l:r.returncode==1 and l==''
+SMALL={'policy.json':[('{}}}','{}}, "max_usage": 60}')]}
+release('release: the first one',lambda r,l,i,s:r.returncode==0 and new_(l,'v1.0',i['head']) and new_(l,'v1',i['head']) and 'PATCH' not in l,first=True)
+release('release: the next one',lambda r,l,i,s:r.returncode==0 and new_(l,'v1.1',i['head']) and move(l,i['head']) and '- feat: two' in s and 'fill in `v1.0`' in s,then=SMALL)
+release('release: nothing new',lambda r,l,i,s:r.returncode==0 and l=='' and 'Nothing changed' in s)
+release('release: v1.10 comes after v1.9',lambda r,l,i,s:new_(l,'v1.10',i['head']),then=SMALL,after='for n in 2 9; do git tag v1.$n v1.0; done')
+release('release: needs a new permission: refused',lambda r,l,i,s:none(r,l) and 'packages: read' in s and 'make it v2' in s,then=NEEDS['a new permission'][0])
+release('release: an input changes kind: refused',lambda r,l,i,s:none(r,l) and 'instead of boolean' in s,then=NEEDS['an input of another kind'][0])
+release('release: only the real project would break: refused',lambda r,l,i,s:none(r,l) and '- o/scheddy: ' in s and 'compat' not in s,then=SMALL,live=[('build-next.yml','      checks: read\n','')])
+release('release: project on an exact commit is not reached',lambda r,l,i,s:r.returncode==0 and move(l,i['head']) and "o/scheddy doesn't point at v1" in s,then=SMALL,live=[('build-next.yml','@v1','@abc'),('pr.yml','@v1','@abc')])
+release('release: project unreadable, there is a copy',lambda r,l,i,s:r.returncode==0 and '::warning::' in r.stdout and move(l,i['head']),then=SMALL,unreadable=True)
+release('release: project unreadable, no copy: refused',lambda r,l,i,s:none(r,l) and 'Could not read o/scheddy' in s,then=SMALL,unreadable=True,nocopy=True)
+release('release: v2 needs its own copies',lambda r,l,i,s:none(r,l) and 'compat/v2 is missing' in s,then={'templates/.github/workflows/build-next.yml':[('@v1','@v2')]})
+release('go back',lambda r,l,i,s:r.returncode==0 and move(l,i['one']) and 'refs -f ref' not in l and 'v1 is now v1.0' in s and 'it was v1.1' in s,then=SMALL,version='v1.0',tag_now='v1.1')
+release('go back: a project uses something newer: refused',lambda r,l,i,s:none(r,l) and '"extra"' in s and "can't go back" in s,then=OPT,version='v1.0',tag_now='v1.1',live=[('build-next.yml','    with:\n','    with:\n      extra: y\n')])
+release('forward again after going back',lambda r,l,i,s:r.returncode==0 and move(l,i['head']) and 'refs -f ref' not in l,then=SMALL,tag_now='v1.1',after='git tag -f v1 v1.0')
+for v in('v1.7','v1','main','v1.0; x'): release(f'go back to {v!r}: refused',lambda r,l,i,s:none(r,l),version=v)
 print(f'{sum(map(bool,res))} of {len(res)} cases passed'); sys.exit(not all(res))

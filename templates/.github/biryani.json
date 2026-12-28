@@ -1,4 +1,6 @@
 {
+  "name": "",
+  "auto_update": true,
   "node": 24,
   "setup": ["npm ci"],
   "commands": ["npm test", "npm run build"],

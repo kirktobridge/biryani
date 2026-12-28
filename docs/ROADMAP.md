@@ -1,6 +1,6 @@
 # Roadmap
 
-As of 2026-12-27. Update this when something is proven, decided or finished.
+As of 2026-12-28. Update this when something is proven, decided or finished.
 
 ## The goal
 
@@ -22,16 +22,23 @@ and a UAT from start to finish.
 - Stopping to ask for help after repeated failures
 - The feedback form
 - **Talk through an idea**: the interview, and its backlog change merging by itself
+- **The Release button**, and going back to an earlier release
+- **Projects updating themselves**, and the one issue when something is left for the owner
+
+Tried on GitHub on 2026-12-28, on a throwaway branch: a workflow's built-in token can
+create a version label and move it both ways, also when workflow files changed in
+between. And GitHub refuses to start a run for each mismatch that Release looks for.
+The release and update scripts also ran there, with a made-up label and a stand-in
+project. Not tried yet: the button itself, and an update inside a real build run.
 
 ## Next, in order
 
 1. **First real playtest**: Start on
    [Scheddy #44](https://github.com/kirktobridge/scheddy/issues/44), once its backlog
    is empty. Check that everything worked, and fix what didn't.
-2. **`v1`**: projects point at `v1` instead of an exact commit. Proposed with it: a
-   Release button that runs the tests and then moves the label.
-3. **Setup steps and a second project.** The real test of "reusable". Project not
-   picked yet.
+2. **`v1`**: press Release, then point Scheddy at `v1` and turn on `auto_update`.
+3. **A setup command and a second project.** The real test of "reusable". Project not
+   picked yet. The command can use `sync-files.py`, which works on any folder.
 4. **Improve the interview from real use.** It's the idea-to-backlog pipeline. If it holds
    up, Biryani probably replaces the owner's older Consultant project.
 5. **[The brain](BRAIN.md)**: share usage between projects. Only matters with two.
@@ -54,4 +61,12 @@ Parked: a [private live view](BRAIN.md), and a daily check-in that books feedbac
   triage, Matt Pocock's "grilling" skill and example mapping, but stops as soon as a
   builder wouldn't have to guess.
 - **Ideas he didn't ask for wait for his OK.** So the loop can't invent its own work.
-- **Projects point at an exact version.** A half-finished change can't break them.
+- **Projects point at `v1`, and only Release moves it.** They stay up to date, and a
+  half-finished change still can't reach them.
+- **Moving `v1` never needs a change to a project's workflow files.** Anything that does
+  is `v2`, because GitHub would refuse to start the run and nobody would be told.
+- **Release looks at the real projects, not only at the copies here.** Copies get old.
+- **Updates go straight to a project's `main`.** A plain script writes them, and pressing
+  Release was the OK. Claude's own changes to those files still wait for the owner.
+- **The loop never edits workflow files.** That would take a stronger key. It opens one
+  issue instead.
