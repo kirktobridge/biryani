@@ -11,6 +11,7 @@ merges what passes, and comes back to you with a short Q&A when it needs you.
 
 - [How it works](docs/HOW-IT-WORKS.md): what each part does, and your part in it
 - [The brain](docs/BRAIN.md): where sharing your Claude usage across projects is heading
+- [Roadmap](docs/ROADMAP.md): what is proven, what is next, and what was decided
 
 **Status:** extracted from [Scheddy](https://github.com/kirktobridge/scheddy), the
 first project to run on it. Not at version 1 yet.
