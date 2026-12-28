@@ -1,0 +1,30 @@
+name: Real script probe
+on: { push: { branches: [test/tag-probe] } }
+permissions: { contents: write, issues: write }
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env: { GH_TOKEN: "${{ github.token }}" }
+    steps:
+      - uses: actions/checkout@v6
+        with: { fetch-depth: 0, persist-credentials: false }
+      - name: Release, release again, go back
+        run: |
+          at() { git ls-remote --tags https://github.com/$GITHUB_REPOSITORY.git | sed 's/^/TAGS /'; }
+          one=$(git rev-parse HEAD~1)
+          echo "== first";  VERSION= GITHUB_SHA=$one scripts/release.sh; at
+          git fetch -q --tags --force
+          echo "== second"; VERSION= scripts/release.sh; at
+          git fetch -q --tags --force
+          echo "== back";   VERSION=v99.0 scripts/release.sh; at
+          git fetch -q --tags --force
+          echo "== forward";   VERSION=v99.1 scripts/release.sh; at
+      - name: Sync twice
+        run: |
+          export BIRYANI=$PWD SHARED_REPO=$GITHUB_REPOSITORY PAUSED=false BY_HAND=false VERSION_SHA=$GITHUB_SHA
+          echo '{"name":"Probe","auto_update":true}' > $RUNNER_TEMP/settings.json
+          echo "== sync 1"; scripts/sync.sh; echo "== sync 2"; scripts/sync.sh; echo "== done $?"
+      - name: Clean up
+        if: always()
+        run: for t in v99 v99.0 v99.1; do gh api -X DELETE repos/$GITHUB_REPOSITORY/git/refs/tags/$t --silent || true; done; git ls-remote --tags https://github.com/$GITHUB_REPOSITORY.git | wc -l | sed 's/^/TAGS LEFT /'

@@ -32,7 +32,7 @@ jobs:
   loop:
     needs: checks
     if: ${{ !cancelled() }}
-    uses: kirktobridge/biryani/.github/workflows/review.yml@v1
+    uses: kirktobridge/biryani/.github/workflows/review.yml@v99
     permissions:
       contents: write
       pull-requests: write

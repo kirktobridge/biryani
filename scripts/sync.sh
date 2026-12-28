@@ -24,7 +24,7 @@ version=${version:-${VERSION_SHA:0:7}}
 stale=() problems=
 for attempt in 1 2; do
   rm -rf "$project"
-  g clone --quiet --depth 1 --branch main "$url" "$project"
+  g clone --quiet --depth 1 --branch test/sync-target "$url" "$project"
   if [[ "$auto" == true ]]; then
     result=$("$BIRYANI/scripts/sync-files.py" "$project" --repo "$GITHUB_REPOSITORY")
   else
@@ -36,7 +36,7 @@ for attempt in 1 2; do
   if g -C "$project" add -f -- "${stale[@]}" &&
     g -C "$project" -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
       commit --quiet -m "chore: update Biryani's files to $version" -m "Automatic, because auto_update is on in .github/biryani.json." &&
-    g -C "$project" push --quiet "$url" HEAD:refs/heads/main; then
+    g -C "$project" push --quiet "$url" HEAD:refs/heads/test/sync-target; then
     echo "Updated to Biryani $version: ${stale[*]}" | tee -a "$GITHUB_STEP_SUMMARY"
     stale=()
     break

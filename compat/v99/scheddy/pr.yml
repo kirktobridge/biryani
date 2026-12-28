@@ -1,0 +1,58 @@
+# Checks every pull request. Biryani then has a second Claude review the ones the loop
+# opened (branches named auto/*), and merges them if they pass.
+# How it fits together: docs/AUTOMATION.md
+name: PR
+
+on:
+  pull_request:
+
+concurrency:
+  group: pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # Keep the name "checks": Biryani looks for it.
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: Install a browser (outside the repo)
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pw" playwright
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Click through the app and take screenshots
+        run: NODE_PATH="$RUNNER_TEMP/pw/node_modules" npm run browser-check
+      - uses: actions/upload-artifact@v7
+        with:
+          name: screenshots
+          path: screenshots
+          if-no-files-found: error
+          retention-days: 14
+
+  # The review and the merge: https://github.com/kirktobridge/biryani
+  loop:
+    needs: checks
+    if: ${{ !cancelled() }}
+    uses: kirktobridge/biryani/.github/workflows/review.yml@v99
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      actions: write
+    with:
+      checks: ${{ needs.checks.result }}
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
