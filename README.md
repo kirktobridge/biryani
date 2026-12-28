@@ -73,3 +73,4 @@ Projects point at `@v1`. The workflows, scripts and Claude's instructions all co
 there, and only `policy.json` is read live. The **Release** button moves `v1` to what is
 on `main`, or back to an earlier release, and refuses if a project would stop running.
 [How that works](docs/HOW-IT-WORKS.md#versions-and-updates).
+
