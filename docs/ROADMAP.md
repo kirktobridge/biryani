@@ -28,6 +28,8 @@ and a UAT from start to finish.
 Tried on GitHub on 2026-12-28, on a throwaway branch: a workflow's built-in token can
 create a version label and move it both ways, also when workflow files changed in
 between. And GitHub refuses to start a run for each mismatch that Release looks for.
+The release and update scripts also ran there, with a made-up label and a stand-in
+project. Not tried yet: the button itself, and an update inside a real build run.
 
 ## Next, in order
 
