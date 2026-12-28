@@ -46,7 +46,7 @@ def run(code,name,get=(),env={},refuse=False,want=None):
     e={**os.environ,'PATH':t+':'+os.environ['PATH'],'FIX':t+'/fix','LOG':t+'/log','RUNNER_TEMP':t,'BIRYANI':t+'/biryani','REVIEW_WORKFLOW':'pr.yml','BUILD_WORKFLOW':'build-next.yml','PAUSED':'false','SITE':'https://o.github.io/r/','NOTE':'Keep it public-safe.','SHARED_REPO':'x/y','POLICY_URL':'file://'+t+'/policy.json','GITHUB_OUTPUT':t+'/out','GITHUB_STEP_SUMMARY':t+'/sum','GITHUB_REPOSITORY':'o/r','GITHUB_REPOSITORY_OWNER':'o','GITHUB_RUN_ID':'77','GITHUB_EVENT_NAME':'schedule','BY_HAND':'false','MAX_ROUNDS':'4','MINUTES':'50','MAX_SHIFTS':'6','ITEM':'',**env}
     r=subprocess.run(['bash','-e','-c',code],env=e,cwd=t,text=True,capture_output=True)
     out=open(t+'/out').read().split() if os.path.exists(t+'/out') else []
-    ok=want(r,out,open(t+'/log').read(),t); print('ok  ' if ok else 'FAIL',name,out,r.stdout.strip()[-110:],'' if ok else r.stderr)
+    ok=want(r,out,open(t+'/log').read(),t); print('ok  ' if ok else 'FAIL',name,out,r.stdout.strip()[-110:].replace('\n',' / '),'' if ok else r.stderr)
     return ok
 S=script('decide'); res=[]
 def pick(name,want,held=0,stuck=[],wip=[],wipprs=[],shifts=[],prc=[],attempt=1,prs=[],info=None,chk=[],rounds=1,issues=[],one={},com=[],bl=BL,closed=[],**k):

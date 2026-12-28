@@ -16,7 +16,7 @@ g() {
 
 major=$("$BIRYANI/scripts/sync-files.py" --version)
 tags=$(git ls-remote --tags "https://github.com/$SHARED_REPO.git" || true)
-version=$(awk -v sha="$VERSION_SHA" -v name="^refs/tags/$major[.][0-9]+$" \
+version=$(awk -v sha="$VERSION_SHA" -v name="^refs/tags/${major}[.][0-9]+$" \
   '$1 == sha && $2 ~ name { sub("refs/tags/", "", $2); v = $2 } END { print v }' <<< "$tags")
 version=${version:-${VERSION_SHA:0:7}}
 
