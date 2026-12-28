@@ -3,6 +3,18 @@
 # whatever "setup" in .github/biryani.json installs.
 set -e
 if [[ "$MODE" == new || "$MODE" == triage ]]; then git switch -c "$BRANCH"; fi
+# Work that already has a branch gets the newest main first. Claude may not run "git
+# merge" itself, so what clashes is left in the files for it to sort out.
+merge_main() {
+  git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+    merge --no-edit origin/main
+}
+clash=no
+if [[ "$MODE" == fix || "$MODE" == resume ]] && ! merge_main; then
+  git rev-parse --quiet --verify MERGE_HEAD > /dev/null # anything but a clash is a failure
+  clash=yes
+  git merge --abort # half-merged files could break the installation below
+fi
 echo "start=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 if [[ "$MODE" == triage || "$MODE" == ask ]]; then
   mkdir -p .feedback
@@ -23,5 +35,11 @@ if [[ "$MODE" == triage ]]; then
 fi
 jq -r '(.setup // [])[]' "$RUNNER_TEMP/settings.json" > "$RUNNER_TEMP/setup.sh"
 bash -e "$RUNNER_TEMP/setup.sh"
+if [[ $clash == yes ]]; then
+  merge_main || true
+  # So that save-work.sh can tell whether Claude got to it.
+  git diff HEAD | git hash-object --stdin > "$RUNNER_TEMP/clash"
+  echo "::notice::main clashes with this branch in: $(git diff --name-only --diff-filter=U | paste -sd ' ')"
+fi
 # Claude's access to GitHub lasts one hour, so its steps stop at 50 minutes.
 echo "wrap_up=$(date -u -d "+$((10#$MINUTES * 4 / 5)) minutes" +%H:%M)" >> "$GITHUB_OUTPUT"

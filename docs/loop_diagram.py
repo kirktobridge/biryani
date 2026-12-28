@@ -37,8 +37,8 @@ STATUS = {
     "checkin":  "planned",
     "comments": "you",
     # versions
-    "release":  "built",
-    "update":   "built",
+    "release":  "working",
+    "update":   "working",
 }
 
 # ---- 2. Boxes: x, y, width, height, title, smaller text (\n = new line) ----

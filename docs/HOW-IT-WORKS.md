@@ -13,7 +13,7 @@ using Claude, it checks how much of your plan is left:
 | What it finds | What happens | Uses Claude? |
 |---|---|---|
 | Claude's pull request is waiting for checks, or for you | Stops | No |
-| Claude's pull request failed, or conflicts with `main` | Fixes it | Yes |
+| Claude's pull request failed, or conflicts with `main` | A script merges `main` into it, then Claude fixes what's left | Yes |
 | Claude's review was cut off | Restarts the review | Yes |
 | A playtest is under way | Stops, so the app holds still | No |
 | You ticked Start in the playtest issue | Sorts waiting feedback, then prepares the Q&A | Yes |
