@@ -20,7 +20,7 @@ jobs:
       - name: Run the scripts against a stand-in for GitHub
         run: python3 tests/test_scripts.py
       - name: Check the scripts for mistakes
-        run: shellcheck --severity=warning --exclude=SC1090,SC2154,SC2034 scripts/*.sh
+        run: shellcheck --severity=warning --exclude=SC1090,SC2154,SC2034 scripts/*.sh server/*.sh
       - name: Check the workflows for mistakes
         # It doesn't know the newest names for "this version of the shared workflow".
         run: |

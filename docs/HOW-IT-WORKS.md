@@ -28,7 +28,8 @@ read-only access review the change, and merges it if that passes too.
 
 **Runs go back to back.** When a pull request merges or needs fixing, or a run stops
 partway through an item, the next run starts right away. The timer picks things up
-again after a skipped turn, a failure or a cancelled run.
+again after a skipped turn, a failure or a cancelled run. How often it does is `every` in
+[policy.json](../policy.json), and [the README](../README.md#the-timer) says how to set it up.
 
 ## Your part
 

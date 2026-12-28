@@ -6,8 +6,8 @@ much, the way you want your usage shared. Today each project looks after itself.
 ## Today
 
 - `policy.json` holds the limits for every project, and each run reads it live.
-- Each project starts itself: a home server sends "start a run" every two hours, with
-  GitHub's own timer as a backup, and runs then go back to back.
+- One [timer](../scripts/timer.py), run by the home server, starts each project as often as
+  its `every` says. GitHub's own timer is the backup, and runs then go back to back.
 - Projects don't know about each other. With two of them, both can start at 69% and go
   past the limit together, and whichever is quicker gets the most.
 
@@ -55,15 +55,15 @@ one place too: `scripts/policy.sh`.
 
 ## Replacing the home server's script
 
-Today's script starts one project with a key that only works for that project. The
-conductor takes over that job, so the server would only have to wake Biryani, or
-nothing at all.
+*First step built 2026-12-28.* The server only keeps a few lines that fetch and run
+[timer.py](../scripts/timer.py) from the released version, and `every` in `policy.json`
+says how often each project starts. The conductor can grow from that script: it already
+runs often, sees every project, and arrives on the server by itself.
 
 - **What wakes it:** GitHub's timer runs hours late, so something reliable still has to
-  tick. A single "wake Biryani" call from the home server covers every project. The
-  conductor could also run on the server itself.
+  tick. The home server does, every 5 minutes.
 - **The key:** starting runs in other repos needs a key with Actions access to all of
-  them. That is more power than today's key has, so it belongs in one place only.
+  them. It stays in one place: on the server.
 
 ## Idea: watch it work, live
 

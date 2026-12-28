@@ -26,6 +26,7 @@ from the next run on, without updating any project:
 | `max_usage` | Skip a turn once this percentage of the 5-hour or weekly Claude limit is used |
 | `back_to_back` | Start the next run right away while there is work |
 | `paused` | Stop everything except runs you start by hand |
+| `every` | Minutes between starts by [the timer](#the-timer), 5 or more. Without it, the timer leaves the project alone |
 
 Set them at the top for all projects, or under `projects` for one:
 
@@ -33,7 +34,7 @@ Set them at the top for all projects, or under `projects` for one:
 {
   "max_usage": 70,
   "projects": {
-    "kirktobridge/scheddy": { "max_usage": 50 },
+    "kirktobridge/scheddy": { "every": 30, "max_usage": 50 },
     "kirktobridge/another": { "paused": true }
   }
 }
@@ -52,6 +53,8 @@ Set them at the top for all projects, or under `projects` for one:
    **Build next backlog item** from the Actions tab.
 6. Here in Biryani, add the project to [policy.json](policy.json), and copy its two workflow
    files to `compat/v1/<project>/`. Release checks both before it moves `v1`.
+7. To have the timer start it, give it an `every` in `policy.json`, and give the timer's
+   key access to it.
 
 What goes in `.github/biryani.json`:
 
@@ -66,6 +69,38 @@ What goes in `.github/biryani.json`:
 | `site` | Address of the live app, for UAT and playtest issues |
 | `live_workflow` | Workflow file that publishes the app, started after each merge |
 | `feedback_note` | Reminder shown wherever you're asked for feedback |
+
+## The timer
+
+Runs go back to back while there is work. The timer gets things going again after a
+pause, a failure or a quiet spell. GitHub has one of its own, but it starts hours late or
+not at all, so a home server that is always on does it better.
+
+You set this up once, for all projects. The server needs `bash`, `curl` and `python3`.
+
+1. **Make a key.** On GitHub: Settings → Developer settings → Fine-grained tokens. Pick
+   only the projects the timer starts, and give it one permission: **Actions: Read and
+   write**.
+2. **Make a folder** on the server that only you can read, and put
+   [biryani-timer.sh](server/biryani-timer.sh) in it.
+3. **Save the key** in the same folder, in a file named `key` with nothing else in it.
+   It never goes in this repo, which is public.
+4. **Try it:** `bash biryani-timer.sh --check` says what it would do, and starts nothing.
+   It can't tell whether the key works. The first real start shows that.
+5. **Schedule it** every 5 minutes (`*/5 * * * *`): `bash /path/to/biryani-timer.sh`
+6. Switch off anything that started the project before, or it gets started twice.
+
+It writes what it did to `timer.log` in that folder.
+
+After that, everything is changed here, not on the server:
+
+- **How often:** `every` in `policy.json`. It counts within about ten minutes. Turns
+  follow the clock: 30 means on the hour and the half hour.
+- **What the timer does:** [scripts/timer.py](scripts/timer.py). The server fetches the
+  released version each time, so a change gets there when you press Release.
+
+Two things still need you: the key, when it expires or a project is added, and the
+`v1` in `biryani-timer.sh`, if there is ever a `v2`.
 
 ## Versions
 

@@ -25,6 +25,8 @@ from it.
 - **Talk through an idea**: the interview, and its backlog change merging by itself
 - Going back with the Release button, and Release refusing a version that doesn't fit
 - The one issue when a project is behind
+- The shared timer: `every` in `policy.json`, and the home server fetching the timer from
+  `v1`. It needs a Release and a one-time change on the server
 - Sorting out a clash with `main`: a script now merges `main` before Claude starts. Before
   that Claude was told to, but wasn't allowed to, so every clash ended up with the owner
   ([Scheddy #76](https://github.com/kirktobridge/scheddy/pull/76))
@@ -49,8 +51,10 @@ Parked: a [private live view](BRAIN.md), and a daily check-in that books feedbac
 ## Decided, and why
 
 - **70% cutoff, no reserved hours.** Leaves room for the owner's own use of Claude.
-- **Runs go back to back.** The home server's 2-hour timer only restarts things after a
+- **Runs go back to back.** The home server's timer only restarts things after a
   pause, a failure or an idle spell.
+- **How often runs start is a Biryani setting, not a server setting.** The server follows
+  `v1`, not `main`, because whatever it fetches runs on his own machine.
 - **Feedback is optional per item.** Only items marked `ask` get a UAT.
 - **UAT and playtest are separate.** UAT asks if one feature was built right. A playtest
   is for ideas about the whole app.

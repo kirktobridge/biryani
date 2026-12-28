@@ -17,7 +17,7 @@ STATUS = {
     "check":    "working",
     "backlog":  "working",
     # trigger
-    "nas":      "working",
+    "nas":      "built",
     "gh":       "working",
     # the loop
     "pick":     "working",
@@ -48,7 +48,7 @@ NODES = {
     "check":    (534, 132, 220, 80, "Idea check", "real example, risk,\nyour OK"),
     "backlog":  (944, 132, 188, 80, "Backlog", "in build order"),
 
-    "nas":      (40, 324, 138, 60, "NAS timer", "every 2 hours"),
+    "nas":      (40, 324, 138, 60, "NAS timer", "set in Biryani"),
     "gh":       (40, 400, 138, 60, "GitHub timer", "backup"),
     "stuck":    (24, 536, 170, 88, "Stuck", "it stops and\nassigns it to you"),
 
