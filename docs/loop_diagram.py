@@ -17,8 +17,7 @@ STATUS = {
     "check":    "working",
     "backlog":  "working",
     # trigger
-    "nas":      "built",
-    "gh":       "working",
+    "nas":      "working",
     # the loop
     "pick":     "working",
     "usage":    "working",
@@ -49,7 +48,6 @@ NODES = {
     "backlog":  (944, 132, 188, 80, "Backlog", "in build order"),
 
     "nas":      (40, 324, 138, 60, "NAS timer", "set in Biryani"),
-    "gh":       (40, 400, 138, 60, "GitHub timer", "backup"),
     "stuck":    (24, 536, 170, 88, "Stuck", "it stops and\nassigns it to you"),
 
     "pick":     (294, 324, 120, 286, "What\nneeds\ndoing?", ""),
@@ -75,7 +73,7 @@ NODES = {
 # ---- 3. Groups: x, y, width, height, title, smaller text, title x ----------
 GROUPS = [
     (24, 92, 1128, 140, "Intake", "you decide what's worth building", 44),
-    (24, 280, 170, 200, "Trigger", "", 40),
+    (24, 280, 170, 124, "Trigger", "", 40),
     (274, 280, 878, 354, "The loop", "runs by itself", 464),
     (24, 690, 170, 214, "Biryani versions", "", 40),
     (274, 690, 878, 214, "Feedback", "you judge what a machine can't", 474),
@@ -89,7 +87,6 @@ EDGES = [
     ([(1038, 212), (1038, 256), (354, 256), (354, 324)],),
 
     ([(178, 354), (294, 354)],),
-    ([(178, 430), (294, 430)],),
     ([(294, 580), (194, 580)], "too many\ntries", 229, 548),
 
     ([(414, 366), (464, 366)], "work", 437, 352),
