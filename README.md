@@ -73,22 +73,31 @@ What goes in `.github/biryani.json`:
 ## The timer
 
 Runs go back to back while there is work. The timer gets things going again after a
-pause, a failure or a quiet spell. GitHub has one of its own, but it starts hours late or
-not at all, so a home server that is always on does it better.
+pause, a failure or a quiet spell. It runs on a home server that is always on. GitHub has a
+timer of its own, but that starts hours late or not at all, so nothing here uses it. If the
+server is off or its key stops working, nothing restarts a project, and nobody tells you.
 
 You set this up once, for all projects. The server needs `bash`, `curl` and `python3`.
 
 1. **Make a key.** On GitHub: Settings → Developer settings → Fine-grained tokens. Pick
    only the projects the timer starts, and give it one permission: **Actions: Read and
    write**.
-2. **Make a folder** on the server that only you can read, and put
-   [biryani-timer.sh](server/biryani-timer.sh) in it.
-3. **Save the key** in the same folder, in a file named `key` with nothing else in it.
-   It never goes in this repo, which is public.
-4. **Try it:** `bash biryani-timer.sh --check` says what it would do, and starts nothing.
-   It can't tell whether the key works. The first real start shows that.
-5. **Schedule it** every 5 minutes (`*/5 * * * *`): `bash /path/to/biryani-timer.sh`
-6. Switch off anything that started the project before, or it gets started twice.
+2. **Make a user** on the server just for this, without a password or admin rights. The
+   timer runs code it fetches, so it shouldn't run as root.
+3. **Make a folder** that belongs to that user and that nobody else can open (mode 700),
+   and put [biryani-timer.sh](server/biryani-timer.sh) in it.
+4. **Save the key** in the same folder, in a file named `key` with nothing else in it
+   (mode 600, same user). It never goes in this repo, which is public.
+5. **Try it as that user:** `bash /path/to/biryani-timer.sh --check` says what it would do,
+   and starts nothing. As root, it would leave files behind that the user can't change. It
+   can't tell whether the key works. The first real start shows that.
+6. **Switch off** anything that started the project before, or it gets started twice.
+7. **Schedule it** as that user, every 5 minutes (`*/5 * * * *`):
+   `bash /path/to/biryani-timer.sh`. The first time, it starts every project at once.
+
+On TrueNAS, put the folder on a data pool, because updates can wipe the system disk. Add
+the job under System → Advanced Settings → Cron Jobs, not with `crontab`, which TrueNAS
+overwrites.
 
 It writes what it did to `timer.log` in that folder.
 

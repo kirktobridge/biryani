@@ -16,9 +16,6 @@ on:
         default: false
   issues:
     types: [opened, edited, closed]
-  # Times are UTC. GitHub often starts these late, so they are only a backup.
-  schedule:
-    - cron: '17 */2 * * *'
 
 jobs:
   loop:
