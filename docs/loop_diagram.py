@@ -13,7 +13,7 @@ from pathlib import Path
 STATUS = {
     # intake
     "ideas":    "you",
-    "pipeline": "planned",
+    "pipeline": "built",
     "check":    "working",
     "backlog":  "working",
     # trigger
@@ -31,7 +31,7 @@ STATUS = {
     "stuck":    "built",
     # feedback
     "site":     "working",
-    "uat":      "built",
+    "uat":      "working",
     "playtest": "built",
     "start":    "built",
     "checkin":  "planned",
@@ -41,7 +41,7 @@ STATUS = {
 # ---- 2. Boxes: x, y, width, height, title, smaller text (\n = new line) ----
 NODES = {
     "ideas":    (44, 132, 170, 80, "Your ideas", ""),
-    "pipeline": (264, 132, 220, 80, "Idea-to-backlog\npipeline", ""),
+    "pipeline": (264, 132, 220, 80, "Interview", "a live chat, or a form\nfor small things"),
     "check":    (534, 132, 220, 80, "Idea check", "real example, risk,\nyour OK"),
     "backlog":  (944, 132, 188, 80, "Backlog", "in build order"),
 

@@ -31,6 +31,10 @@ again after a skipped turn, a failure or a cancelled run.
 
 ## Your part
 
+- **Talk an idea through** when it's big or vague: New issue → **Talk through an idea**
+  opens a chat with Claude, filled in and ready. It asks a few short rounds of
+  questions, plays back what it understood, and after your OK the idea goes into the
+  backlog and gets built. If you can say it in two sentences, use the form instead.
 - **OK ideas before they're built.** Anything you didn't ask for yourself waits in
   the backlog's "Needs you" column with an example and the risk. Your answer in a
   playtest issue, or in a chat with Claude, releases it.

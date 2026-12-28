@@ -14,6 +14,10 @@ files=$(gh api --paginate "$repo/pulls/$PR/files?per_page=100" --jq '.[] | .file
 if grep -qE '(^|/)(\.github|\.claude)/|(^|/)CLAUDE\.md$|^docs/AUTOMATION\.md$' <<< "$files"; then
   hand_over "This changes Claude's instructions or automation, so you decide."
 fi
+# An idea you talked through in a chat may only add to the backlog.
+if [[ "$BRANCH" == auto/idea-* ]] && grep -qvE '^docs/(BACKLOG\.md|plans/.*)$' <<< "$files"; then
+  hand_over 'This idea changes more than the backlog, so you decide.'
+fi
 # The sha makes sure what merges is exactly what was reviewed.
 if ! merged=$(gh api -X PUT "$repo/pulls/$PR/merge" -f merge_method=merge -f "sha=$SHA" --jq .sha); then
   hand_over 'GitHub refused the merge. If it conflicts with main, the next build run fixes it.'

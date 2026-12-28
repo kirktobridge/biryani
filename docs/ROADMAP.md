@@ -21,6 +21,7 @@ and a UAT from start to finish.
 - Waiting at 70% usage
 - Stopping to ask for help after repeated failures
 - The feedback form
+- **Talk through an idea**: the interview, and its backlog change merging by itself
 
 ## Next, in order
 
@@ -31,8 +32,8 @@ and a UAT from start to finish.
    Release button that runs the tests and then moves the label.
 3. **Setup steps and a second project.** The real test of "reusable". Project not
    picked yet.
-4. **Idea-to-backlog pipeline.** Needs careful design with the owner. Once it exists,
-   Biryani probably replaces his older Consultant project.
+4. **Improve the interview from real use.** It's the idea-to-backlog pipeline. If it holds
+   up, Biryani probably replaces the owner's older Consultant project.
 5. **[The brain](BRAIN.md)**: share usage between projects. Only matters with two.
 
 Parked: a [private live view](BRAIN.md), and a daily check-in that books feedback time.
@@ -48,5 +49,9 @@ Parked: a [private live view](BRAIN.md), and a daily check-in that books feedbac
 - **UAT cases are only what a machine can't judge.** The rest must be automatic checks.
 - **A playtest waits for Start.** Refreshing it after every change wasted usage, and the
   app must hold still while he tests.
+- **Interviews happen in a live chat, not on GitHub.** They need fast back and forth;
+  building doesn't. Clear, small things use the form. The style borrows from Consultant's
+  triage, Matt Pocock's "grilling" skill and example mapping, but stops as soon as a
+  builder wouldn't have to guess.
 - **Ideas he didn't ask for wait for his OK.** So the loop can't invent its own work.
 - **Projects point at an exact version.** A half-finished change can't break them.

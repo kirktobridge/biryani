@@ -12,6 +12,9 @@ project's tests after editing it.
 
 ## Adding ideas or feedback
 
+If the user is here and the idea is big or vague, use the interview skill
+(`../interview/SKILL.md`) instead.
+
 1. **Split it up.** One item per thing that can ship by itself.
 2. **Check for overlap** with open and done items. Extend an open item rather
    than adding a near-duplicate. Something broken in a done item is a new item.

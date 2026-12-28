@@ -28,6 +28,7 @@ plan** when you close out. Never break a rule the project calls an invariant.
 
 If the project has a verify skill, run it in full. Otherwise run its tests and every
 other check its pull requests run, and add tests that would fail without your change.
+If the plan gives examples with a right outcome, each one becomes a test, unchanged.
 Look at anything visual in the real app when you can: if the project has a command
 that drives the app in a headless browser, use it, and add your change to what it
 checks.

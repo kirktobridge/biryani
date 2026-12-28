@@ -19,7 +19,7 @@ changing anything:
 
 - `.github/workflows/build.yml` and `review.yml`: the shared workflows projects call
 - `scripts/`: the logic. `decide.sh` picks what a run does
-- `plugins/loop/`: the `loop:ship` and `loop:backlog` instructions Claude follows.
+- `plugins/loop/`: the `loop:interview`, `loop:backlog` and `loop:ship` instructions Claude follows.
   Raise the version in `plugin.json` when they change
 - `templates/`: what a new project copies
 - `policy.json`: limits, read live from `main` by every project
