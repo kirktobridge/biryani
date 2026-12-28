@@ -9,7 +9,7 @@ if [[ "$MODE" == triage || "$MODE" == ask ]]; then
   echo '.feedback/' >> .git/info/exclude
 fi
 if [[ "$MODE" == ask ]]; then
-  cp "$RUNNER_TEMP"/{shipped.md,notes.md,open.tsv,said.md} .feedback/
+  cp "$RUNNER_TEMP"/{shipped.md,notes.md,open.tsv} .feedback/
   exit 0
 fi
 if [[ "$MODE" == triage ]]; then

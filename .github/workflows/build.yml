@@ -174,6 +174,9 @@ jobs:
             Stop by ${{ steps.ready.outputs.wrap_up }} UTC (check with `date -u`). If the item
             isn't finished by then, commit, push, and end without a pull request. The next
             run carries on from your branch.
+
+            If the item is marked "ask", check its UAT before you open the pull request, by
+            running exactly: ${{ env.BIRYANI }}/scripts/check-uat.sh
           claude_args: ${{ steps.settings.outputs.claude_args }}
 
       - name: Fix the open pull request
@@ -197,8 +200,10 @@ jobs:
             github-actions, claude and ${{ github.repository_owner }}. Merge origin/main
             into this branch if it is behind. Fix each blocking problem at its cause;
             never loosen a test to get past it. If the review is wrong about something,
-            say why in a comment on the pull request. Verify it the way the loop:ship skill says, commit, and
-            push to this same branch. Don't open another pull request.
+            say why in a comment on the pull request. Verify it the way the loop:ship skill
+            says. If the item is marked "ask", make sure docs/uat/ still matches what the
+            app does, and run exactly: ${{ env.BIRYANI }}/scripts/check-uat.sh
+            Then commit and push to this same branch. Don't open another pull request.
 
             If the last commit starts with "wip: unfinished fix", an earlier run was cut
             short: carry on from its work. If nothing is left to change, push an empty
@@ -223,8 +228,8 @@ jobs:
             a ticked one ("- [x]") is a yes, including those under "I would build these",
             and an unticked one there is a no. A question with nothing ticked and no
             comment is still open. Feedback.md can be empty if they only ticked boxes.
-            Anything quoted there under "What you already wrote" is the user's own
-            feedback too. Treat it like the rest.
+            In a UAT, "Not right" is a problem to fix, even without a comment: look at
+            what the case asked to work out what is off. "Good" needs nothing.
 
             The app may have changed since that message was written. Check each ticked
             point against the code and the backlog: skip what is done or no longer
@@ -270,8 +275,7 @@ jobs:
 
             Read .feedback/notes.md (what reviewers noticed), .feedback/open.tsv (items
             waiting on an answer: ID, title, question) and .feedback/shipped.md (what
-            shipped). .feedback/said.md is what the user already wrote about it: don't
-            ask that again. Check every note against the code and docs/BACKLOG.md first.
+            shipped). Check every note against the code and docs/BACKLOG.md first.
             Some are wrong, already fixed, covered by an open item, or not worth doing.
 
             Put each note in exactly one place, and merge ones that belong together:

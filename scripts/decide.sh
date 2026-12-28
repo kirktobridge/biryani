@@ -38,9 +38,11 @@ sort_feedback() {
     } > "$RUNNER_TEMP/feedback.md"
     # What the issue asked, so that "do the second one" makes sense.
     gh api "$repo/issues/$issue" --jq 'select(.user.login == "github-actions[bot]") | .body' |
-      { grep -v '\*\*Start the playtest\*\*' || true; } > "$RUNNER_TEMP/question.md"
-    # Ticked boxes are an answer too, even without a comment.
-    if grep -q '[^[:space:]]' "$RUNNER_TEMP/feedback.md" || grep -qi '^- \[x\]' "$RUNNER_TEMP/question.md"; then
+      tr -d '\r' | { grep -v '\*\*Start the playtest\*\*' || true; } > "$RUNNER_TEMP/question.md"
+    # Ticked boxes are an answer too, even without a comment. A UAT where everything
+    # is "Good" leaves nothing to sort.
+    if grep -q '[^[:space:]]' "$RUNNER_TEMP/feedback.md" ||
+      grep -i '^- \[x\]' "$RUNNER_TEMP/question.md" | grep -qvi '^- \[x\] Good *$'; then
       out mode=triage; out "issue=$issue"; out "branch=auto/triage-$issue-$GITHUB_RUN_ID"
       exit 0
     fi
@@ -157,22 +159,13 @@ if [[ -n "$playtest" && -z "$ITEM" ]]; then
       if ! grep -qw -- "$id" <<< "$asked"; then printf '%s\t%s\n' "$id" "$rest"; fi
     done < "$RUNNER_TEMP/open.tsv" > "$RUNNER_TEMP/waiting.tsv"
     mv "$RUNNER_TEMP/waiting.tsv" "$RUNNER_TEMP/open.tsv"
-    # Gather the open "Try it" issues, with what you wrote there.
-    : > "$RUNNER_TEMP/tryits.tsv"; : > "$RUNNER_TEMP/said.md"
-    while IFS=$'\t' read -r number title; do
-      said=$(gh api --paginate "$repo/issues/$number/comments?per_page=100" --jq ".[] | $trusted | .body, \"\"" | tr -d '\r')
-      # Too long to move: that one stays open by itself.
-      if (( ${#said} + $(wc -c < "$RUNNER_TEMP/said.md") > 20000 )); then continue; fi
-      printf '%s\t%s\n' "$number" "$title" >> "$RUNNER_TEMP/tryits.tsv"
-      if grep -q '[^[:space:]]' <<< "$said"; then
-        { printf '**%s** (#%s)\n\n' "$title" "$number"; sed 's/^/> /' <<< "$said"; echo; } >> "$RUNNER_TEMP/said.md"
-      fi
-    done < <(jq -r '.[] | select(.state == "open" and .user.login == "github-actions[bot]" and any(.labels[]; .name == "one-item") and all(.labels[]; .name != "question")) |
-      "\(.number)\t\(.title | sub("^Try it: "; ""))"' <<< "$playtests")
+    # UATs that are still open get a link. They stay separate.
+    jq -r '.[] | select(.state == "open" and .user.login == "github-actions[bot]" and any(.labels[]; .name == "one-item") and all(.labels[]; .name != "question")) |
+      "\(.number)\t\(.title | sub("^(UAT|Try it): "; ""))"' <<< "$playtests" > "$RUNNER_TEMP/uats.tsv"
     out mode=ask; out "issue=$playtest"
     exit 0
-  elif [[ "$text" != *biryani:ready* ]] && (( comments == 0 )); then
-    # A list from before Start existed.
+  elif [[ "$(fingerprint <<< "$text")" != "$(ready_text | fingerprint)" ]] && (( comments == 0 )); then
+    # Written by an older version of Biryani.
     make_ready "$playtest"
   fi
 fi

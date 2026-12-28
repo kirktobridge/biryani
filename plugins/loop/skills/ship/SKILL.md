@@ -28,16 +28,54 @@ plan** when you close out. Never break a rule the project calls an invariant.
 
 If the project has a verify skill, run it in full. Otherwise run its tests and every
 other check its pull requests run, and add tests that would fail without your change.
-Look at anything visual in the real app when you can.
+Look at anything visual in the real app when you can: if the project has a command
+that drives the app in a headless browser, use it, and add your change to what it
+checks.
 
-## 4. Close out the docs
+## 4. Write the UAT (items marked `ask` only)
+
+The user gets a short UAT for each finished item whose Feedback cell says `ask`. **They
+judge; machines check.** Start by listing everything you would want to see confirmed,
+then split it:
+
+- **A test or a headless browser can settle it:** whether something shows, a number is
+  right, a click works, text fits, a setting is saved, colors have enough contrast. Make
+  it an automatic test or browser check now. Never send it to the user.
+- **Only a person can settle it:** whether it makes sense without an explanation, whether
+  it's what they wanted, whether it feels right or annoys, whether a number matches their
+  real life, and anything that needs their own account, data or device.
+
+Write the second kind to `docs/uat/<ID>.md`, one to five cases, a minute or less each:
+
+```markdown
+# UAT: Leave count
+
+**Claude checked:** the cost of every trip pattern in the plan, and that the breakdown opens and fits on screen.
+
+## 1. The cost matches your real life
+**Do:** With your own calendar, open Getaway and find a trip like one you've taken.
+**Judge:** Is that what it really cost you?
+**Only you because:** nobody else knows how you spend your leave.
+```
+
+- **Do** says exactly where to go and what to do, starting from opening the app. Say
+  whether to use their own data or the demo.
+- **Judge** asks one question that a "no" would teach you something about. Never "does it
+  work?".
+- If you can't think of an honest "Only you because", it isn't a case.
+
+Biryani's `check-uat.sh` checks the format, and a pull request without a good UAT is sent
+back. In GitHub Actions, run it with `$BIRYANI/scripts/check-uat.sh` written out as a full
+path.
+
+## 5. Close out the docs
 
 - **docs/BACKLOG.md:** move the row to **Done** with `✅ YYYY-MM-DD`.
 - **The plan:** record what shipped, any deviations, and what remains.
 - **A journal, changelog or architecture doc:** update it if the project keeps one and
   its rules call for it.
 
-## 5. Commit and push
+## 6. Commit and push
 
 One commit per coherent change, in the project's own commit style.
 

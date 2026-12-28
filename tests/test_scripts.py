@@ -159,8 +159,12 @@ NX=script('start-next')
 res.append(run(NX,'starts the next run',[],{},want=lambda r,o,l,t:r.returncode==0 and 'workflows/build-next.yml/dispatches -f ref=main -F inputs[timer]=true' in l))
 AK=script('ask-user')
 B4='## Open\n\n| B-20 | Rituals | L | [Plan 10](p) | ask | |\n| B-32 | Small fix | S | | | |\n| B-19 | Exchange | L | | ask | Q? |\n\n## Done\n\n| B-01 | x | | ✅ 2026-01-01 |\n'
-def ask(name,after,want): res.append(run(AK,name,[('commits/M',{'parents':[{'sha':'P'}]}),('ref=P',B4),('ref=M',after)],{**E,'MERGED':'M'},want=want))
-ask('asks for shipped ask item','## Open\n\n| B-32 | Small fix | S | | | |\n\n## Done\n\n| B-20 | Rituals | | ✅ 2026-12-28 |\n',lambda r,o,l,t:r.returncode==0 and l.count('title=Try it: Rituals')==1 and l.count('title=')==1 and 'lock' in l and 'o.github.io/r/' in open(t+'/ask.md').read())
+UAT='# UAT: Rituals\n\n**Claude checked:** the counting.\n\n## 1. It nudges, not nags\n**Do:** Open the app.\n**Judge:** Does it feel kind?\n**Only you because:** it is your mood.\n'
+def ask(name,after,want,uat=UAT): res.append(run(AK,name,[('commits/M',{'parents':[{'sha':'P'}]})]+([('docs/uat/B-20.md',uat)] if uat else [])+[('ref=P',B4),('BACKLOG.md?ref=M',after)],{**E,'MERGED':'M'},want=want))
+shipped20='## Open\n\n| B-32 | Small fix | S | | | |\n\n## Done\n\n| B-20 | Rituals | | ✅ 2026-12-28 |\n'
+def uatbody(b): return '### 1. It nudges, not nags\n\n**Do:** Open the app.\n\n**Judge:** Does it feel kind?\n\n- [ ] Good\n- [ ] Not right\n' in b and 'Only you' not in b and 'is 1 thing' in b and '**Claude checked:** the counting.' in b and 'o.github.io/r/' in b
+ask('opens a UAT for a shipped ask item',shipped20,lambda r,o,l,t:r.returncode==0 and l.count('title=UAT: Rituals')==1 and l.count('title=')==1 and 'lock' in l and uatbody(open(t+'/ask.md').read()))
+ask('no UAT file: warns, opens nothing',shipped20,lambda r,o,l,t:r.returncode==0 and 'title=' not in l and '::warning::' in r.stdout,uat=None)
 ask('no ask for blank item','## Open\n\n## Done\n\n| B-32 | Small fix | | ✅ 2026-12-28 |\n',lambda r,o,l,t:r.returncode==0 and 'title=' not in l)
 ask('no ask when dropped','## Done\n\n| B-20 | Rituals | | ✂️ no |\n',lambda r,o,l,t:r.returncode==0 and 'title=' not in l)
 ask('no ask when partly shipped',B4,lambda r,o,l,t:r.returncode==0 and 'title=' not in l)
@@ -182,8 +186,8 @@ pick('all unticked, no comment: skipped',lambda r,o,l,t:o[0]=='mode=new' and 'tr
 OP=script('post-playtest')
 RZ={'build':[{'title':'Show "ignored" days','why':'cheap\nand $(clear) `x`'}],'questions':[{'id':'','question':'Holidays?','detail':'E.g. a standup.','options':['Ignore','Keep'],'recommended':'Keep'}],'dropped':[{'note':'Sig','why':'rare'}]}
 SEED="printf -- '- feat: x (#9)\\n' > $RUNNER_TEMP/shipped.md; printf -- '- note (#9)\\n' > $RUNNER_TEMP/notes.md; printf 'B-90\\tRituals\\tOK to build?\\n' > $RUNNER_TEMP/open.tsv\n"
-TRY='printf "11\\tDark theme\\n" > $RUNNER_TEMP/tryits.tsv; printf "**Dark theme** (#11)\\n\\n> too blue\\n" > $RUNNER_TEMP/said.md\n'
-def op(name,result,want,state='open',seed=''): res.append(run(SEED+'touch $RUNNER_TEMP/tryits.tsv $RUNNER_TEMP/said.md\n'+seed+OP,name,[('issues/8',{'state':state})],{'RESULT':result,'ISSUE':'8'},want=lambda r,o,l,t:r.returncode==0 and want(open(t+'/issue.md').read() if os.path.exists(t+'/issue.md') else '') and (state!='open' or ('title=Playtest time' in l and 'your playtest is ready' in l))))
+TRY='printf "11\\tDark theme\\n" > $RUNNER_TEMP/uats.tsv\n'
+def op(name,result,want,state='open',seed=''): res.append(run(SEED+seed+OP,name,[('issues/8',{'state':state})],{'RESULT':result,'ISSUE':'8'},want=lambda r,o,l,t:r.returncode==0 and want(open(t+'/issue.md').read() if os.path.exists(t+'/issue.md') else '') and (state!='open' or ('title=Playtest time' in l and 'your playtest is ready' in l))))
 def full(b):
     if '-v' in sys.argv: print(b)
     return '- [x] **Show "ignored" days**: cheap and $(clear) `x`' in b and '- [ ] Keep (recommended)' in b and '- [ ] Ignore\n' in b and '**B-90** Rituals: OK to build?' in b and 'Notes I would drop' in b and 'reviewer noticed' not in b and '**Broken**' in b
@@ -224,11 +228,11 @@ pick('unrelated check ignored',noclaude,prs=P(),chk=[{'name':'spellchecks','conc
 # .github/biryani.json: the project's settings.
 ST=script('settings').replace('$(dirname "$0")','$BIRYANI/scripts').replace('"$here/policy.sh"','bash "$here/policy.sh"')
 def settings(name,j,want): res.append(run(ST,name,[('biryani.json',j if isinstance(j,str) else json.dumps(j))],want=lambda r,o,l,t:want(r,open(t+'/out').read() if os.path.exists(t+'/out') else '')))
-settings('settings: full',{'node':24,'commands':['npm test','npm run build'],'always_block':['a wider\nscope'],'site':'https://s/','live_workflow':'live.yml'},lambda r,x:r.returncode==0 and 'node=24\n' in x and 'Bash(gh issue comment:*),Bash(npm test),Bash(npm run build)"\n--disallowedTools "Bash(gh pr merge' in x and 'rules<<BIRYANI_END\n- a wider scope\nBIRYANI_END' in x and 'max_usage=70' in x)
-settings('settings: empty is fine',{},lambda r,x:r.returncode==0 and 'node=\n' in x and 'Bash(gh issue comment:*)"\n' in x)
+settings('settings: full',{'node':24,'commands':['npm test','npm run build'],'always_block':['a wider\nscope'],'site':'https://s/','live_workflow':'live.yml'},lambda r,x:r.returncode==0 and 'node=24\n' in x and '/scripts/check-uat.sh),Bash(npm test),Bash(npm run build)"\n--disallowedTools "Bash(gh pr merge' in x and 'rules<<BIRYANI_END\n- a wider scope\nBIRYANI_END' in x and 'max_usage=70' in x)
+settings('settings: empty is fine',{},lambda r,x:r.returncode==0 and 'node=\n' in x and '/scripts/check-uat.sh)"\n' in x)
 settings('settings: not JSON','{oops',lambda r,x:r.returncode==1 and x=='')
 settings('settings: unsafe command',{'commands':['npm test),Bash(rm *']},lambda r,x:r.returncode==1 and x=='')
-res.append(run(AK,'no site: no broken link',[('commits/M',{'parents':[{'sha':'P'}]}),('ref=P',B4),('ref=M','## Done\n\n| B-20 | Rituals | | ✅ 2026-12-28 |\n')],{**E,'MERGED':'M','SITE':''},want=lambda r,o,l,t:r.returncode==0 and 'live site' not in open(t+'/ask.md').read()))
+res.append(run('echo "## 1. A" | $BIRYANI/scripts/uat-issue.sh','no site: no broken link',[],{'SITE':'','ID':'B-20','TITLE':'x','PR':'5','OWNER':'o'},want=lambda r,o,l,t:r.returncode==0 and 'live site' not in r.stdout and '### 1. A' in r.stdout))
 def prep(name,env,seed,want): res.append(run('git init -q -b main; git config user.name a; git config user.email a@a; git commit -q --allow-empty -m x\n'+seed+script('prepare'),name,[],env,want=want))
 prep('prepare: new item',{'MODE':'new','BRANCH':'auto/run-1'},"echo '{\"setup\":[\"echo one > one\",\"echo two > two\"]}' > settings.json\n",lambda r,o,l,t:r.returncode==0 and os.path.exists(t+'/two') and any(x.startswith('wrap_up=') for x in o))
 prep('prepare: failed setup stops',{'MODE':'new','BRANCH':'auto/run-1'},"echo '{\"setup\":[\"false\",\"echo two > two\"]}' > settings.json\n",lambda r,o,l,t:r.returncode!=0 and not os.path.exists(t+'/two'))
@@ -257,10 +261,11 @@ pick('Start by a stranger in their own issue: ignored',builds,issues=[{**G(ready
 pick('collects notes',lambda r,o,l,t:asks(r,o,l,t) and open(t+'/notes.md').read()=='- Trash day blocks trips (#9)\n' and '(#9)' in open(t+'/shipped.md').read(),issues=G(ready(True)),closed=m,com=gb)
 pick('no notes',lambda r,o,l,t:r.returncode==0 and asks(r,o,l,t) and open(t+'/notes.md').read()=='',issues=G(ready(True)),closed=m)
 pick('question issue: not asked twice',lambda r,o,l,t:asks(r,o,l,t) and open(t+'/open.tsv').read()=='',issues=G(ready(True))+[{**I('open',['playtest','one-item','question'],body='**B-90: x**')[0],'number':12,'title':'Questions'}],bl=BLK)
-pick('gathers try-its, with your words only',lambda r,o,l,t:asks(r,o,l,t) and open(t+'/tryits.tsv').read()=='11\tDark theme\n' and '> too\n> blue' in open(t+'/said.md').read() and 'evil' not in open(t+'/said.md').read(),issues=G(ready(True))+T1(),com=[me('too\nblue'),me('evil','NONE')])
-pick('gathers a try-it without comments',lambda r,o,l,t:asks(r,o,l,t) and '11' in open(t+'/tryits.tsv').read() and open(t+'/said.md').read()=='',issues=G(ready(True))+T1())
-pick('leaves question issues alone',lambda r,o,l,t:asks(r,o,l,t) and open(t+'/tryits.tsv').read()=='',issues=G(ready(True))+T1(labels=TRYS+['question']))
-pick('leaves a very long try-it alone',lambda r,o,l,t:asks(r,o,l,t) and open(t+'/tryits.tsv').read()=='',issues=G(ready(True))+T1(),com=[me('x'*20001)])
+pick('Start: open UATs are linked, not closed',lambda r,o,l,t:asks(r,o,l,t) and open(t+'/uats.tsv').read()=='11\tDark theme\n' and 'state=closed' not in l.replace('pulls?state=closed',''),issues=G(ready(True))+T1())
+pick('Start: new UAT names too',lambda r,o,l,t:open(t+'/uats.tsv').read()=='11\tCards\n',issues=G(ready(True))+T1(title='UAT: Cards'))
+
+pick('Start: question issues are not UATs',lambda r,o,l,t:asks(r,o,l,t) and open(t+'/uats.tsv').read()=='',issues=G(ready(True))+T1(labels=TRYS+['question']))
+
 pick('playtest under way: no building',holds,issues=G(started(1)))
 pick('playtest under way: feedback waits',holds,issues=G(started(1))+[{**I('closed',TRYS)[0],'number':9}],com=[me('nice')])
 pick('playtest under way: item by hand still works',builds,issues=G(started(1)),env={'ITEM':'B-17','BY_HAND':'true'})
@@ -273,11 +278,38 @@ pick('closed instead of starting: skipped',lambda r,o,l,t:builds(r,o,l,t) and 't
 old=[{'merged_at':'2026-12-28T12:00:00Z','title':'feat: y','number':9,'head':{'ref':'auto/run-1'}}]
 pick('skipped round: not offered again',lambda r,o,l,t:o==['mode=stop'] and 'title=' not in l,issues=[{**G(ready(False),'closed')[0],'labels':[{'name':'playtest'},{'name':'triaged'}]}],bl=EMPTY,closed=old)
 pick('new work after a skipped round: offered',offers,issues=[{**G(ready(False),'closed',closed_at='2026-12-28T06:00:00Z')[0],'labels':[{'name':'playtest'},{'name':'triaged'}]}],bl=EMPTY,closed=old)
-op('Q&A takes over try-its',json.dumps(RZ),lambda b:'Try these first' in b and '- Dark theme (#11)' in b and '> too blue' in b and 'biryani:started' in b,seed=TRY)
+op('Q&A links to open UATs',json.dumps(RZ),lambda b:'### UATs still open' in b and '- Dark theme (#11)' in b and 'biryani:started' in b,seed=TRY)
 op('closed before the Q&A was ready',json.dumps(RZ),lambda b:b=='',state='closed')
-res.append(run(SEED+'touch $RUNNER_TEMP/said.md\n'+TRY+OP,'closes the try-its it took over',[('issues/8',{'state':'open'})],{'RESULT':'','ISSUE':'8'},want=lambda r,o,l,t:'issues/11 -f state=closed' in l and 'issues/11/labels -f labels[]=triaged' in l))
+
 SP=script('start-playtest')
 def st(name,body,want): res.append(run(SP,name,[('issues/8',{'body':body})],{'ISSUE':'8'},want=want))
 st('answers Start',ready(True),lambda r,o,l,t:r.returncode==0 and 'biryani:starting' in open(t+'/starting.md').read() and 'PATCH' in l)
 st('Start unticked again',ready(False),lambda r,o,l,t:r.returncode==0 and 'PATCH' not in l)
+# UAT ticks.
+def uat(*ticks): return {'user':bot,'author_association':'NONE','body':'### 1. A\r\n\r\n'+'\r\n'.join(ticks)+'\r\n'}
+def closed_uat(name,want,*ticks,**k): pick(name,want,issues=I('closed',TRYS),one=uat(*ticks),**k)
+nothing=lambda r,o,l,t:builds(r,o,l,t) and 'triaged' in l
+sorts=lambda r,o,l,t:o[0]=='mode=triage'
+closed_uat('UAT all good: nothing to sort',nothing,'- [x] Good','- [ ] Not right')
+closed_uat('UAT ignored: nothing to sort',nothing,'- [ ] Good','- [ ] Not right')
+closed_uat('UAT not right, no comment: sorted',sorts,'- [ ] Good','- [x] Not right')
+closed_uat('UAT good, with a comment: sorted',sorts,'- [x] Good','- [ ] Not right',com=[me('but slow')])
+pick('older Start text is brought up to date',lambda r,o,l,t:builds(r,o,l,t) and 'title=Ready to playtest' in l,issues=G(ready(False).replace('There is no rush','Old words')))
+# check-uat.sh, in a real repo.
+ok_case='## %d. A\n**Do:** x\n**Judge:** y?\n**Only you because:** z\n'
+head_='# UAT: x\n\n**Claude checked:** all of it.\n\n'
+def check(name,files,want,ask_='ask',done=True):
+    row=lambda st:'## Open\n\n'+('' if st else f'| B-20 | R | L | | {ask_} | |\n')+'\n## Done\n\n'+('| B-20 | R | | ✅ 2026-12-28 |\n' if st else '')
+    seed='git init -q -b main; git config user.name a; git config user.email a@a; mkdir -p docs/uat; cat > docs/BACKLOG.md <<"X1"\n'+row(False)+'X1\ngit add docs; git commit -qm a; git update-ref refs/remotes/origin/main HEAD; git switch -qc b\ncat > docs/BACKLOG.md <<"X1"\n'+row(done)+'X1\n'+''.join(f'cat > docs/uat/{f} <<"X1"\n{c}X1\n' for f,c in files.items())+'git add docs; git commit -qm b --allow-empty\n'
+    res.append(run(seed+script('check-uat'),name,want=lambda r,o,l,t:want(r)))
+bad_=lambda *w:lambda r:r.returncode==1 and all(x in r.stdout for x in w)
+good=lambda r:r.returncode==0 and r.stdout==''
+check('UAT check: complete',{'B-20.md':head_+ok_case%1+ok_case%2},good)
+check('UAT check: missing',{},bad_('B-20.md is missing'))
+check('UAT check: not needed without ask',{},good,ask_='')
+check('UAT check: not needed until done',{},good,done=False)
+check('UAT check: no cases',{'B-20.md':head_},bad_('there are no cases'))
+check('UAT check: too many',{'B-20.md':head_+''.join(ok_case%n for n in range(1,7))},bad_('6 cases'))
+check('UAT check: empty parts',{'B-20.md':'# UAT: x\n\n## 1. A\n**Do:**\n**Judge:** fine\n'},bad_('no **Do:**','no **Judge:**','no **Only you because:**','no **Claude checked:**'))
+check('UAT check: badly numbered',{'B-20.md':head_+ok_case%2},bad_('numbered'))
 print(f'{sum(map(bool,res))} of {len(res)} cases passed'); sys.exit(not all(res))

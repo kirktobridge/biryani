@@ -3,9 +3,9 @@
 <rect width="1200" height="950" rx="16" fill="#ffffff"/>
 <text x="24" y="44" font-size="24" font-weight="700" fill="#1f2328" text-anchor="start">The development loop</text>
 <circle cx="470" cy="37" r="7" fill="#16803f"/><path d="M467 37l2.2 2.3 4-4.6" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="484" y="42" font-size="13" font-weight="400" fill="#59636e" text-anchor="start">Working, seen for real (13)</text>
+<text x="484" y="42" font-size="13" font-weight="400" fill="#59636e" text-anchor="start">Working, seen for real (12)</text>
 <circle cx="692.2" cy="37" r="6" fill="none" stroke="#a16207" stroke-width="1.8"/><path d="M692.2 31a6 6 0 0 1 0 12z" fill="#a16207"/>
-<text x="706.2" y="42" font-size="13" font-weight="400" fill="#59636e" text-anchor="start">Built, not seen for real yet (4)</text>
+<text x="706.2" y="42" font-size="13" font-weight="400" fill="#59636e" text-anchor="start">Built, not seen for real yet (5)</text>
 <circle cx="947.4000000000001" cy="37" r="6" fill="none" stroke="#6b7280" stroke-width="1.8" stroke-dasharray="2.6 2.1"/>
 <text x="961.4000000000001" y="42" font-size="13" font-weight="400" fill="#59636e" text-anchor="start">Planned (2)</text>
 <circle cx="1064.0" cy="34" r="3.2" fill="#4351c9"/><path d="M1058.0 43.5a6 6 0 0 1 12 0z" fill="#4351c9"/>
@@ -17,7 +17,7 @@
 <rect x="274" y="280" width="878" height="354" rx="16" fill="#f6f8fa" stroke="#d8dee4"/>
 <text x="464" y="308" font-size="15" font-weight="700" fill="#1f2328">The loop<tspan dx="8" font-size="13" font-weight="400" fill="#59636e">runs by itself</tspan></text>
 <rect x="274" y="690" width="878" height="214" rx="16" fill="#f6f8fa" stroke="#d8dee4"/>
-<text x="474" y="718" font-size="15" font-weight="700" fill="#1f2328">Feedback<tspan dx="8" font-size="13" font-weight="400" fill="#59636e">you try it</tspan></text>
+<text x="474" y="718" font-size="15" font-weight="700" fill="#1f2328">Feedback<tspan dx="8" font-size="13" font-weight="400" fill="#59636e">you judge what a machine can&#x27;t</tspan></text>
 <path d="M214 172L264 172" fill="none" stroke="#7d8894" stroke-width="1.8" marker-end="url(#a)"/>
 <path d="M484 172L534 172" fill="none" stroke="#7d8894" stroke-width="1.8" marker-end="url(#a)"/>
 <path d="M754 172L944 172" fill="none" stroke="#7d8894" stroke-width="1.8" marker-end="url(#a)"/>
@@ -38,10 +38,9 @@
 <path d="M354 610L354 734" fill="none" stroke="#7d8894" stroke-width="1.8" marker-end="url(#a)"/>
 <path d="M1110 408L1110 767" fill="none" stroke="#7d8894" stroke-width="1.8" marker-end="url(#a)"/>
 <path d="M1050 807L1014 807" fill="none" stroke="#7d8894" stroke-width="1.8" marker-end="url(#a)"/>
-<path d="M904 807L854 807" fill="none" stroke="#7d8894" stroke-width="1.8" marker-end="url(#a)"/>
+<path d="M894 807L854 807" fill="none" stroke="#7d8894" stroke-width="1.8" marker-end="url(#a)"/>
 <path d="M454 767L504 767" fill="none" stroke="#7d8894" stroke-width="1.8" marker-end="url(#a)"/>
 <path d="M674 767L724 767" fill="none" stroke="#7d8894" stroke-width="1.8" marker-end="url(#a)"/>
-<path d="M959 767L959 734Q959 722 947 722L601 722Q589 722 589 728L589 734" fill="none" stroke="#7d8894" stroke-width="1.8" marker-end="url(#a)"/>
 <path d="M454 851L724 851" fill="none" stroke="#7d8894" stroke-width="1.8" stroke-dasharray="6 5" marker-end="url(#a)"/>
 <path d="M789 880L789 914Q789 926 801 926L1164 926Q1176 926 1176 914L1176 86Q1176 74 1164 74L656 74Q644 74 644 86L644 132" fill="none" stroke="#7d8894" stroke-width="1.8" marker-end="url(#a)"/>
 <text x="846" y="160" font-size="13" font-weight="500" fill="#59636e" text-anchor="middle">OK: &#x27;just ship&#x27; or &#x27;ask me&#x27;</text>
@@ -56,7 +55,6 @@
 <text x="952" y="498" font-size="13" font-weight="500" fill="#59636e" text-anchor="middle">problems</text>
 <text x="398" y="666" font-size="13" font-weight="500" fill="#59636e" text-anchor="middle">nothing left</text>
 <text x="479" y="757" font-size="13" font-weight="500" fill="#59636e" text-anchor="middle">Start</text>
-<text x="850" y="714" font-size="13" font-weight="500" fill="#59636e" text-anchor="middle">Start gathers open ones</text>
 <rect x="836" y="915" width="124" height="22" fill="#ffffff"/>
 <text x="898" y="930" font-size="13" font-weight="500" fill="#59636e" text-anchor="middle">sorted into items</text>
 <rect x="44" y="132" width="170" height="80" rx="12" fill="#e0e7ff" stroke="#6675e8" stroke-width="1.6"/>
@@ -117,8 +115,8 @@
 <circle cx="990" cy="326" r="11" fill="#f6f8fa"/>
 <circle cx="990" cy="326" r="7" fill="#16803f"/><path d="M987 326l2.2 2.3 4-4.6" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="918.0" y="355.0" font-size="15" font-weight="600" fill="#1f2328" text-anchor="middle">Tests and review</text>
-<text x="918.0" y="373.0" font-size="13" font-weight="400" fill="#59636e" text-anchor="middle">screenshots, separate</text>
-<text x="918.0" y="389.0" font-size="13" font-weight="400" fill="#59636e" text-anchor="middle">Claude review</text>
+<text x="918.0" y="373.0" font-size="13" font-weight="400" fill="#59636e" text-anchor="middle">browser checks,</text>
+<text x="918.0" y="389.0" font-size="13" font-weight="400" fill="#59636e" text-anchor="middle">second Claude</text>
 <rect x="1042" y="324" width="90" height="84" rx="12" fill="#dcfce7" stroke="#22a35a" stroke-width="1.6"/>
 <circle cx="1130" cy="326" r="11" fill="#f6f8fa"/>
 <circle cx="1130" cy="326" r="7" fill="#16803f"/><path d="M1127 326l2.2 2.3 4-4.6" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
@@ -151,20 +149,21 @@
 <rect x="504" y="734" width="170" height="66" rx="12" fill="#fef3c7" stroke="#d99a1c" stroke-width="1.6"/>
 <circle cx="672" cy="736" r="11" fill="#f6f8fa"/>
 <circle cx="672" cy="736" r="6" fill="none" stroke="#a16207" stroke-width="1.8"/><path d="M672 730a6 6 0 0 1 0 12z" fill="#a16207"/>
-<text x="589.0" y="764.0" font-size="15" font-weight="600" fill="#1f2328" text-anchor="middle">Playtest Q&amp;A</text>
-<text x="589.0" y="782.0" font-size="13" font-weight="400" fill="#59636e" text-anchor="middle">building pauses</text>
+<text x="589.0" y="756.0" font-size="15" font-weight="600" fill="#1f2328" text-anchor="middle">Playtest</text>
+<text x="589.0" y="774.0" font-size="13" font-weight="400" fill="#59636e" text-anchor="middle">whole app, Q&amp;A,</text>
+<text x="589.0" y="790.0" font-size="13" font-weight="400" fill="#59636e" text-anchor="middle">building pauses</text>
 <rect x="724" y="734" width="130" height="146" rx="12" fill="#e0e7ff" stroke="#6675e8" stroke-width="1.6"/>
 <circle cx="852" cy="736" r="11" fill="#f6f8fa"/>
 <circle cx="852" cy="733" r="3.2" fill="#4351c9"/><path d="M846 742.5a6 6 0 0 1 12 0z" fill="#4351c9"/>
 <text x="789.0" y="794.0" font-size="15" font-weight="600" fill="#1f2328" text-anchor="middle">You comment</text>
 <text x="789.0" y="812.0" font-size="15" font-weight="600" fill="#1f2328" text-anchor="middle">and close</text>
 <text x="789.0" y="830.0" font-size="15" font-weight="600" fill="#1f2328" text-anchor="middle">the issue</text>
-<rect x="904" y="767" width="110" height="80" rx="12" fill="#dcfce7" stroke="#22a35a" stroke-width="1.6"/>
+<rect x="894" y="767" width="120" height="80" rx="12" fill="#fef3c7" stroke="#d99a1c" stroke-width="1.6"/>
 <circle cx="1012" cy="769" r="11" fill="#f6f8fa"/>
-<circle cx="1012" cy="769" r="7" fill="#16803f"/><path d="M1009 769l2.2 2.3 4-4.6" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="959.0" y="795.0" font-size="15" font-weight="600" fill="#1f2328" text-anchor="middle">&#x27;Try it&#x27;</text>
-<text x="959.0" y="813.0" font-size="15" font-weight="600" fill="#1f2328" text-anchor="middle">issue</text>
-<text x="959.0" y="831.0" font-size="13" font-weight="400" fill="#59636e" text-anchor="middle">&#x27;ask me&#x27; items</text>
+<circle cx="1012" cy="769" r="6" fill="none" stroke="#a16207" stroke-width="1.8"/><path d="M1012 763a6 6 0 0 1 0 12z" fill="#a16207"/>
+<text x="954.0" y="796.0" font-size="15" font-weight="600" fill="#1f2328" text-anchor="middle">UAT</text>
+<text x="954.0" y="814.0" font-size="13" font-weight="400" fill="#59636e" text-anchor="middle">one feature,</text>
+<text x="954.0" y="830.0" font-size="13" font-weight="400" fill="#59636e" text-anchor="middle">&#x27;ask me&#x27; items</text>
 <rect x="1050" y="767" width="90" height="80" rx="12" fill="#dcfce7" stroke="#22a35a" stroke-width="1.6"/>
 <circle cx="1138" cy="769" r="11" fill="#f6f8fa"/>
 <circle cx="1138" cy="769" r="7" fill="#16803f"/><path d="M1135 769l2.2 2.3 4-4.6" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>

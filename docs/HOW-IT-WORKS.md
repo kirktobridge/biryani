@@ -34,8 +34,9 @@ again after a skipped turn, a failure or a cancelled run.
 - **OK ideas before they're built.** Anything you didn't ask for yourself waits in
   the backlog's "Needs you" column with an example and the risk. Your answer in a
   playtest issue, or in a chat with Claude, releases it.
-- **"Try it" issues** appear as soon as an item marked `ask` in the backlog's
-  Feedback column ships. Comment, then close it. The loop doesn't wait for you.
+- **UAT issues** appear when an item marked `ask` in the backlog's Feedback column
+  ships. Each has one to five short cases about that one feature: do this, then judge
+  that. Tick **Good** or **Not right**, comment if you like, and close it.
 - **"Ready to playtest"** appears when nothing is left to build. It has a **Start**
   box and no list, so it can wait as long as you like without costing anything or
   going out of date. Close it without starting to skip the round.
@@ -52,6 +53,22 @@ again after a skipped turn, a failure or a cancelled run.
   request after four rounds, or if it can't make progress, and labels it
   `needs-you`. Remove the label to have it try again.
 
+### UAT or playtest?
+
+| | UAT | Playtest |
+|---|---|---|
+| Question | Did we build this right? | Is this the right app, and what's next? |
+| Covers | One feature that just shipped | The whole app |
+| Format | A few cases: do this, judge that | Free roaming, and a short Q&A |
+| Leads to | Fixes | New ideas and priorities |
+
+**You judge, machines check.** Whatever a test or a headless browser can settle has to be
+an automatic check, never a UAT case. What's left is what needs a person: does it make
+sense, does it feel right, does it match your real life. A script
+([check-uat.sh](../scripts/check-uat.sh)) sends work back when a UAT is missing or half
+written, before the reviewer spends any time on it, and the reviewer sends back cases
+that a machine could do.
+
 ### Which one first?
 
 Any order works. While a playtest is under way, the app holds still, and nothing you
@@ -59,9 +76,11 @@ write gets lost.
 
 | What you do | What happens |
 |---|---|
-| Answer a "Try it", then wait | It's sorted into the backlog and built. "Ready to playtest" stays as it is |
-| Answer a "Try it", then tick Start | It's sorted first, then the Q&A takes it into account |
-| Tick Start with "Try it" issues still open | They move into the playtest, with anything you wrote there, and close themselves |
+| Close a UAT with everything Good and no comment | Nothing. It's done |
+| Close a UAT with a "Not right" or a comment | It's sorted into the backlog and built |
+| The same, then tick Start | It's sorted first, then the Q&A takes it into account |
+| Tick Start with UATs still open | The playtest links to them. They stay open and optional |
+| Close a UAT during a playtest | It's sorted after you close the playtest |
 | Tick Start while something is being built | That finishes first, and nothing new starts |
 | Tick Start over the usage limit | The Q&A waits until there is room |
 | Send the feedback form during a playtest | It's sorted after you close the playtest |
