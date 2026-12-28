@@ -90,7 +90,8 @@ jobs:
             checked it yet. Assume it is wrong and try to show how.
 
             If it only changes docs/, it is sorting playtest feedback into the
-            backlog, or asking the user a question, not shipping an item. Then just
+            backlog, adding an idea the user talked through and OK'd in a chat, or
+            asking the user a question, not shipping an item. Then just
             check that each new or changed row is clear enough to build from, isn't a
             duplicate, and is in a sensible place in the order, and skip steps 1-5.
             Read each new or changed plan as if you had to build it. If you would have
@@ -105,7 +106,8 @@ jobs:
                match the plan, broken edge cases, and existing saved data or settings that
                would no longer load.
             3. Check the tests would really fail if the feature were broken. Tests
-               that were deleted, skipped or loosened to pass are blocking.
+               that were deleted, skipped or loosened to pass are blocking. So is an
+               example in the plan that has no test with that same outcome.
             4. Look at every image in screenshots/ with the Read tool, if there are any:
                overlaps, clipping, blank areas, unreadable contrast.
             5. If the change adds or edits docs/uat/, judge each case as the person who has to

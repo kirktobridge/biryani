@@ -11,6 +11,7 @@ merges what passes, and comes back to you with a short Q&A when it needs you.
 
 - [How it works](docs/HOW-IT-WORKS.md): what each part does, and your part in it
 - [The brain](docs/BRAIN.md): where sharing your Claude usage across projects is heading
+- [Roadmap](docs/ROADMAP.md): what is proven, what is next, and what was decided
 
 **Status:** extracted from [Scheddy](https://github.com/kirktobridge/scheddy), the
 first project to run on it. Not at version 1 yet.
@@ -45,7 +46,9 @@ Set them at the top for all projects, or under `projects` for one:
    `CLAUDE_CODE_OAUTH_TOKEN`. Don't paste it anywhere else.
 3. Copy everything in [templates/](templates) into the repo. Adjust `biryani.json` and
    the `checks` job in `pr.yml` to how your project is installed, tested and built.
-4. Create an issue label named `feedback`, so the feedback form works.
+4. Create an issue label named `feedback`, so the feedback form works. In
+   `.github/ISSUE_TEMPLATE/config.yml`, replace `OWNER/REPO` with your project, so
+   **Talk through an idea** opens a chat about it.
 5. Add your first items to `docs/BACKLOG.md`, merge it all to `main`, and start
    **Build next backlog item** from the Actions tab.
 

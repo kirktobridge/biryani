@@ -81,6 +81,9 @@ handed=lambda r,o,l,t:r.returncode==0 and 'assignees' in l
 res+=[run(M,'merge ok',f('src/a.ts','docs/BACKLOG.md'),E,want=merged),
  run(M,'merge guarded',f('src/a.ts','.github/workflows/x.yml'),E,want=lambda *a:handed(*a) and '/merge' not in a[2]),
  run(M,'merge guarded CLAUDE.md',f('CLAUDE.md'),E,want=lambda *a:handed(*a) and '/merge' not in a[2]),
+ run(M,'idea: backlog and plan merge',f('docs/BACKLOG.md','docs/plans/plan-3-x.md'),{**E,'BRANCH':'auto/idea-x'},want=merged),
+ run(M,'idea: code is handed over',f('docs/BACKLOG.md','src/a.ts'),{**E,'BRANCH':'auto/idea-x'},want=lambda *a:handed(*a) and '/merge' not in a[2]),
+ run(M,'idea: other docs are handed over',f('docs/VISION.md'),{**E,'BRANCH':'auto/idea-x'},want=lambda *a:handed(*a) and '/merge' not in a[2]),
  run(M,'merge refused',f('src/a.ts'),E,refuse=True,want=handed),
  run(M,'merge off',f('src/a.ts'),{**E,'AUTO_MERGE':'false'},want=lambda *a:handed(*a) and '/merge' not in a[2])]
 V=script('post-review')
