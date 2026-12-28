@@ -19,6 +19,8 @@ changing anything:
 
 - `.github/workflows/build.yml` and `review.yml`: the shared workflows projects call
 - `scripts/`: the logic. `decide.sh` picks what a run does
+- `server/`: the few lines that live on the owner's home server. They fetch and run
+  `scripts/timer.py`, which starts each project's runs
 - `plugins/loop/`: the `loop:interview`, `loop:backlog` and `loop:ship` instructions Claude follows.
   Raise the version in `plugin.json` when they change
 - `templates/`: what a new project copies once and then owns
@@ -43,7 +45,7 @@ changing anything:
   catch it. Never edit `compat/v1/` to get them to pass: that change is `v2`.
 - **When a project's workflow files change, copy them to `compat/v1/<project>/`.**
 - **A change here reaches projects when the owner presses Release**, not when it's merged.
-  `policy.json` is the exception: it counts right away.
+  `policy.json` is the exception: it counts right away. The home server follows `v1` too.
 - The version number is set in one place: the `@v1` in `templates/.github/workflows/`.
 - **Merge pull requests here with a merge commit, not squash.**
 - Everything is public: repos, issues and run logs. No keys, real calendar data or

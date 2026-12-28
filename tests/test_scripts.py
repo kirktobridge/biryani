@@ -472,4 +472,51 @@ release('go back',lambda r,l,i,s:r.returncode==0 and move(l,i['one']) and 'refs 
 release('go back: a project uses something newer: refused',lambda r,l,i,s:none(r,l) and '"extra"' in s and "can't go back" in s,then=OPT,version='v1.0',tag_now='v1.1',live=[('build-next.yml','    with:\n','    with:\n      extra: y\n')])
 release('forward again after going back',lambda r,l,i,s:r.returncode==0 and move(l,i['head']) and 'refs -f ref' not in l,then=SMALL,tag_now='v1.1',after='git tag -f v1 v1.0')
 for v in('v1.7','v1','main','v1.0; x'): release(f'go back to {v!r}: refused',lambda r,l,i,s:none(r,l),version=v)
+# timer.py, with a small web server in place of GitHub.
+import importlib.util,threading,io,contextlib
+from http.server import BaseHTTPRequestHandler,HTTPServer
+from datetime import datetime,timezone
+spec=importlib.util.spec_from_file_location('timer',ROOT+'/scripts/timer.py'); timer=importlib.util.module_from_spec(spec); sys.dont_write_bytecode=True; spec.loader.exec_module(timer)
+class Hub(BaseHTTPRequestHandler):
+    seen=[]; code=204
+    def do_POST(s): s.seen.append((s.path,s.headers['Authorization'],json.loads(s.rfile.read(int(s.headers['Content-Length']))))); s.send_response(Hub.code); s.end_headers()
+    def log_message(*a): pass
+hub=HTTPServer(('127.0.0.1',0),Hub); threading.Thread(target=hub.serve_forever,daemon=True).start()
+def tick(d,at,p=None,code=204,args=(),key='k'):
+    if p is not None: (d/'web.json').write_text(p if isinstance(p,str) else json.dumps(p))
+    os.environ.update(POLICY_URL=(d/'web.json').as_uri(),API_URL=f'http://127.0.0.1:{hub.server_port}',GH_TOKEN=key,no_proxy='127.0.0.1'); Hub.seen=[]; Hub.code=code; out=io.StringIO()
+    with contextlib.redirect_stdout(out):
+        try: status=timer.main([str(d),*args],now=datetime.fromisoformat(f'2026-12-28T{at}+00:00'))
+        except SystemExit as e: status=e.code
+    return [x[0].split('/repos/')[1].split('/actions')[0] for x in Hub.seen],status,out.getvalue()
+fresh=lambda: Path(tempfile.mkdtemp())
+one=lambda **k:{'projects':{'o/r':k}}
+d=fresh(); r=tick(d,'10:00:02',one(every=30)); tell('timer: starts a project',r[0]==['o/r'] and r[1]==0,r)
+tell('timer: as a timed run, with the key',Hub.seen[0]==('/repos/o/r/actions/workflows/build-next.yml/dispatches','Bearer k',{'ref':'main','inputs':{'timer':True}}),Hub.seen)
+r=[tick(d,f'10:{m:02}:02')[0] for m in range(5,60,5)]; tell('timer: every 30, on the half hour',[i for i,x in enumerate(r) if x]==[5],r)
+r=tick(d,'10:55:02',one(every=5)); tell('timer: a new setting counts at once',r[0]==['o/r'],r)
+r=tick(d,'11:00:02',one(every=120)); tell('timer: slower waits its turn',r[0]==[],r)
+r=tick(d,'12:00:02'); tell('timer: and then starts',r[0]==['o/r'],r)
+d=fresh(); r=tick(d,'10:00:00',{'every':30,'projects':{'o/a':{},'o/b':{'every':60},'o/c':{'paused':True},'o/d':{'every':False}}}); tell('timer: shared setting, own setting, paused, off',r[0]==['o/a','o/b'],r)
+r=tick(d,'10:30:00'); tell('timer: each at its own pace',r[0]==['o/a'],r)
+r=tick(fresh(),'10:00:00',{'paused':True,**one(every=30)}); tell('timer: everything paused',r[0]==[],r)
+r=tick(fresh(),'10:00:00',one()); tell('timer: no "every", no start',r[0]==[] and r[1]==0,r)
+for x in(0,1,-30,'30',2.5,True): r=tick(fresh(),'10:00:00',{'projects':{'o/r':{'every':x},'o/ok':{'every':30}}}); tell(f'timer: typo {x!r} starts nothing, others go on',r[0]==['o/ok'] and r[1]==1 and 'skipped' in r[2],r)
+d=fresh(); r=tick(d,'10:00:00',one(every=30),code=403); tell('timer: a refused start is reported',r[1]==1 and 'no Actions access' in r[2],r)
+r=tick(d,'10:05:00'); tell('timer: and tried again next time',r[0]==['o/r'],r)
+for x in('{oops','[]','{}'): r=tick(d,'10:30:00',x); tell(f'timer: policy.json is {x!r}, uses the last one',r[0]==['o/r'] and 'uses the last one' in r[2],r); (d/'last-starts.json').write_text('{oops')
+r=tick(fresh(),'10:00:00','{oops'); tell('timer: no policy.json at all: starts nothing',r[0]==[] and r[1] not in(0,None),r)
+r=tick(fresh(),'10:00:00',one(every=30),key=''); tell('timer: no key',r[0]==[] and 'no key' in str(r[1]),r)
+d=fresh(); r=tick(d,'10:00:00',one(every=30),args=['--check'],key=''); tell('timer: --check starts nothing',r[0]==[] and 'due now' in r[2] and not (d/'last-starts.json').exists(),r)
+
+# server/biryani-timer.sh: what lives on the home server.
+def server(d,url,args=''): return subprocess.run(['bash','-c',f'{d}/biryani-timer.sh {args}'],env={**os.environ,'TIMER_URL':url,'GH_TOKEN':''},text=True,capture_output=True)
+d=fresh(); shutil.copy(ROOT+'/server/biryani-timer.sh',d); (d/'key').write_text('secret-key\n'); (d/'web.json').write_text(json.dumps(one(every=30))); os.environ['POLICY_URL']=(d/'web.json').as_uri(); good='file://'+ROOT+'/scripts/timer.py'; Hub.code=204
+Hub.seen=[]; r=server(d,'file:///nowhere'); tell('server: nothing to run yet',r.returncode==1 and not Hub.seen,r)
+r=server(d,good); tell('server: fetches the timer and starts a project',r.returncode==0 and len(Hub.seen)==1 and Hub.seen[0][1]=='Bearer secret-key',r)
+tell('server: the log never has the key','started' in (d/'timer.log').read_text() and 'secret-key' not in (d/'timer.log').read_text()+r.stdout+r.stderr,r)
+(d/'broken').write_text('def oops(')
+for n,u in(('unreachable','file:///nowhere'),('broken',(d/'broken').as_uri())):
+    (d/'last-starts.json').unlink(); Hub.seen=[]; r=server(d,u); tell(f'server: newest timer {n}, uses the last one',r.returncode==0 and len(Hub.seen)==1,r)
+(d/'last-starts.json').unlink(); Hub.code=401; r=server(d,good); tell('server: a failure is passed on',r.returncode==1 and 'expired' in r.stdout,r)
 print(f'{sum(map(bool,res))} of {len(res)} cases passed'); sys.exit(not all(res))
