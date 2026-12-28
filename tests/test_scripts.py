@@ -249,7 +249,7 @@ for mo in('fix','resume'):
     behind_main(f'prepare {mo}: main is merged in',mo,'echo 2 > p',A_,lambda r,o,q,t:r.returncode==0 and q('cat p j')=='2\ntop\nmine\nend' and q('git merge-base --is-ancestor origin/main HEAD && echo yes')=='yes' and 'start='+q('git rev-parse HEAD') in o)
     behind_main(f'prepare {mo}: a clash is left for Claude',mo,M_,A_,lambda r,o,q,t:r.returncode==0 and q('git diff --name-only --diff-filter=U')=='j' and 'clashes with this branch in: j' in r.stdout and any(x.startswith('wrap_up') for x in o))
     behind_main(f'prepare {mo}: clash, nothing done: not saved',mo,M_,A_,lambda r,o,q,t:r.returncode==0 and 'Nothing new to save' in r.stdout and 'saved=yes' not in o,then='\n'+SV)
-behind_main('prepare: the project is installed without conflict markers','fix',M_,A_,lambda r,o,q,t:r.returncode==0 and q('cat seen')=='0',setup="grep -c theirs j > seen; true")
+behind_main('prepare: the project is installed without conflict markers','fix',M_,A_,lambda r,o,q,t:r.returncode==0 and q('cat seen')=='0',setup="grep -c theirs j > seen || true")
 behind_main('prepare: Claude can finish the merge with add and commit','fix',M_,A_,lambda r,o,q,t:r.returncode==0 and q('git status --porcelain j p')=='' and q('git merge-base --is-ancestor origin/main HEAD && echo yes')=='yes' and q('cat j')=='top\nmine\ntheirs\nend',do="printf 'top\\nmine\\ntheirs\\nend\\n' > j; git add j; git commit -q --no-edit")
 # The playtest issue: ready -> starting -> started -> closed.
 import time
