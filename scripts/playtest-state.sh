@@ -12,7 +12,7 @@ ready_text() {
 
 - [ ] **Start the playtest**
 
-Claude then looks at the app as it is right then and puts a short Q&A here. Until you close this issue, nothing new gets built, so the app holds still while you test. Open "Try it" issues are gathered up here too.
+Claude then looks at the app as it is right then and puts a short Q&A here. Until you close this issue, nothing new gets built, so the app holds still while you test.
 
 There is no rush: waiting costs nothing, and this never goes out of date. To skip this round, close the issue without starting.
 

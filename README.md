@@ -55,9 +55,9 @@ What goes in `.github/biryani.json`:
 |---|---|
 | `node` | Node version to install. Leave it out for other languages |
 | `setup` | Commands that install what the project needs |
-| `commands` | Commands Claude may run by itself, such as tests |
+| `commands` | Commands Claude may run by itself. Include your tests and, if you can, one that drives the app in a headless browser: the more it can check, the less is left for you |
 | `always_block` | Changes the reviewer must never let through |
-| `site` | Address of the live app, for the "Try it" messages |
+| `site` | Address of the live app, for UAT and playtest issues |
 | `live_workflow` | Workflow file that publishes the app, started after each merge |
 | `feedback_note` | Reminder shown wherever you're asked for feedback |
 

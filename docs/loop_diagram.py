@@ -31,7 +31,7 @@ STATUS = {
     "stuck":    "built",
     # feedback
     "site":     "working",
-    "ask":      "working",
+    "uat":      "built",
     "playtest": "built",
     "start":    "built",
     "checkin":  "planned",
@@ -52,7 +52,7 @@ NODES = {
     "pick":     (294, 324, 120, 286, "What\nneeds\ndoing?", ""),
     "usage":    (464, 324, 120, 84, "Usage\nunder 70%?", ""),
     "build":    (634, 324, 160, 84, "Claude does\none step", "fix, finish, sort\nfeedback or build"),
-    "review":   (844, 324, 148, 84, "Tests and review", "screenshots, separate\nClaude review"),
+    "review":   (844, 324, 148, 84, "Tests and review", "browser checks,\nsecond Claude"),
     "merge":    (1042, 324, 90, 84, "Merge", ""),
     "wait":     (464, 450, 120, 60, "Wait for\nthe timer", ""),
     "save":     (634, 450, 160, 60, "Save unfinished\nwork", ""),
@@ -60,9 +60,9 @@ NODES = {
 
     "playtest": (294, 734, 160, 66, "Ready to playtest", "waits, costs nothing"),
     "checkin":  (294, 822, 160, 58, "Daily check-in", "books calendar time"),
-    "start":    (504, 734, 170, 66, "Playtest Q&A", "building pauses"),
+    "start":    (504, 734, 170, 66, "Playtest", "whole app, Q&A,\nbuilding pauses"),
     "comments": (724, 734, 130, 146, "You comment\nand close\nthe issue", ""),
-    "ask":      (904, 767, 110, 80, "'Try it'\nissue", "'ask me' items"),
+    "uat":      (894, 767, 120, 80, "UAT", "one feature,\n'ask me' items"),
     "site":     (1050, 767, 90, 80, "Live site", ""),
 }
 
@@ -71,7 +71,7 @@ GROUPS = [
     (24, 92, 1128, 140, "Intake", "you decide what's worth building", 44),
     (24, 280, 170, 200, "Trigger", "", 40),
     (274, 280, 878, 354, "The loop", "runs by itself", 464),
-    (274, 690, 878, 214, "Feedback", "you try it", 474),
+    (274, 690, 878, 214, "Feedback", "you judge what a machine can't", 474),
 ]
 
 # ---- 4. Arrows: corner points, then optional label, label x, label y -------
@@ -99,10 +99,9 @@ EDGES = [
     ([(354, 610), (354, 734)], "nothing left", 398, 662),
     ([(1110, 408), (1110, 767)],),
     ([(1050, 807), (1014, 807)],),
-    ([(904, 807), (854, 807)],),
+    ([(894, 807), (854, 807)],),
     ([(454, 767), (504, 767)], "Start", 479, 753),
     ([(674, 767), (724, 767)],),
-    ([(959, 767), (959, 722), (589, 722), (589, 734)], "Start gathers open ones", 850, 710),
     ([(454, 851), (724, 851)], "", 0, 0, "dashed"),
     ([(789, 880), (789, 926), (1176, 926), (1176, 74), (644, 74), (644, 132)],
      "sorted into items", 898, 926),

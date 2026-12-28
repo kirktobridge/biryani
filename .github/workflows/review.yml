@@ -36,7 +36,7 @@ jobs:
       contents: read
       pull-requests: read
     outputs:
-      result: ${{ steps.claude.outputs.structured_output }}
+      result: ${{ steps.uat.outputs.result || steps.claude.outputs.structured_output }}
     steps:
       # This version of Biryani, kept outside the project's folder.
       - uses: actions/checkout@v6
@@ -67,7 +67,18 @@ jobs:
         with:
           name: screenshots
           path: screenshots
+      # A missing or half-written UAT goes straight back, without using Claude.
+      - name: Check the UAT
+        id: uat
+        run: |
+          if ! problems=$("$BIRYANI/scripts/check-uat.sh"); then
+            [[ -n "$problems" ]]
+            result=$(jq -nc --arg p "$problems" '{verdict: "changes", follow_ups: [], summary:
+              "The rest was not reviewed yet, because the UAT is not ready:\n\n\($p)\n\nThe format is under \"Write the UAT\" in the loop:ship skill."}')
+            echo "result=$result" >> "$GITHUB_OUTPUT"
+          fi
       - id: claude
+        if: steps.uat.outputs.result == ''
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -81,7 +92,7 @@ jobs:
             If it only changes docs/, it is sorting playtest feedback into the
             backlog, or asking the user a question, not shipping an item. Then just
             check that each new or changed row is clear enough to build from, isn't a
-            duplicate, and is in a sensible place in the order, and skip steps 1-4.
+            duplicate, and is in a sensible place in the order, and skip steps 1-5.
             Read each new or changed plan as if you had to build it. If you would have
             to guess what the user wants, and a wrong guess would show, that is blocking:
             the question belongs under "Needs you", so the user is asked before it's built.
@@ -97,14 +108,22 @@ jobs:
                that were deleted, skipped or loosened to pass are blocking.
             4. Look at every image in screenshots/ with the Read tool, if there are any:
                overlaps, clipping, blank areas, unreadable contrast.
-            5. These are always blocking: a change under .github/ or .claude/, and
+            5. If the change adds or edits docs/uat/, judge each case as the person who has to
+               do it. Blocking: steps that don't match what was built or can't be done on
+               the live app, and any case a test or a headless browser could settle (does
+               it show, is the number right, does the click work, does it fit). Those must
+               become automatic tests instead. Also check that what "Claude checked" claims
+               is really covered by a test or a browser check in this repo.
+            6. These are always blocking: a change under .github/ or .claude/, and
                whatever this project lists here:
                ${{ steps.settings.outputs.rules || '(nothing more)' }}
 
             The project's own checks already passed, so don't rerun them.
             Set verdict to "changes" only for problems that should stop a merge;
-            put anything smaller, but still worth doing, in follow_ups: at most five, one
-            plain sentence each, saying what the user would notice. Leave out nitpicks.
+            put anything smaller in follow_ups, one plain sentence each, saying what the
+            user would notice. The user has to decide on every one, so only list what
+            would change what they see or do and is worth a build by itself: usually
+            none, at most three.
             The summary is posted on the pull
             request in Markdown: start with one plain sentence saying what the
             change does for the user, then the problems, with file and line.
@@ -112,11 +131,11 @@ jobs:
             --model opus
             --max-turns 80
             --allowedTools "Read,Grep,Glob,Bash(git diff:*),Bash(git log:*),Bash(git show:*)"
-            --json-schema '{"type":"object","properties":{"verdict":{"type":"string","enum":["pass","changes"]},"summary":{"type":"string"},"follow_ups":{"type":"array","maxItems":5,"items":{"type":"string"}}},"required":["verdict","summary","follow_ups"]}'
+            --json-schema '{"type":"object","properties":{"verdict":{"type":"string","enum":["pass","changes"]},"summary":{"type":"string"},"follow_ups":{"type":"array","maxItems":3,"items":{"type":"string"}}},"required":["verdict","summary","follow_ups"]}'
       # So that a review cut off partway shows as unfinished, not as a bad verdict.
       - name: Check that the review finished
         env:
-          RESULT: ${{ steps.claude.outputs.structured_output }}
+          RESULT: ${{ steps.uat.outputs.result || steps.claude.outputs.structured_output }}
         run: jq -e '.verdict' <<< "${RESULT:-null}"
 
   # Posts the review and fails when it asked for changes. When it passed, merges.
@@ -128,7 +147,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-      issues: write # to ask you to try what shipped
+      issues: write # to open UATs and questions
     env:
       AUTO_MERGE: ${{ inputs.auto_merge }}
       GH_TOKEN: ${{ github.token }}
@@ -162,7 +181,7 @@ jobs:
       - name: Merge it, or hand it to you
         id: merge
         run: $BIRYANI/scripts/merge.sh
-      - name: Ask you to try it, and what only you can answer
+      - name: Open the UAT, and ask what only you can answer
         if: steps.merge.outputs.sha != ''
         continue-on-error: true
         env:

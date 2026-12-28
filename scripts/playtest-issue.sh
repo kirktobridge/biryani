@@ -4,17 +4,12 @@
 # The folder holds what "Decide what to do" collected:
 #   shipped.md  what merged since last time    notes.md  the reviewer's notes
 #   open.tsv    items waiting on an answer: ID <tab> title <tab> question
-#   tryits.tsv  the "Try it" issues it takes over    said.md  what you wrote there
+#   uats.tsv    UATs that are still open: number <tab> title
 # Without a usable RESULT it lists the notes and questions as they are.
 set -euo pipefail
 cd "$1"
-touch shipped.md notes.md open.tsv tryits.tsv said.md
+touch shipped.md notes.md open.tsv uats.tsv
 echo "@$OWNER, time to play with the app and say what you think. It holds still until you close this issue."
-if [[ -s tryits.tsv ]]; then
-  printf '\n### Try these first\n\n'
-  while IFS=$'\t' read -r number title; do echo "- $title (#$number)"; done < tryits.tsv
-fi
-if [[ -s said.md ]]; then printf '\n### What you already wrote\n\n'; cat said.md; fi
 if [[ -s shipped.md ]]; then
   printf '\n### New since last time\n\n'; cat shipped.md
   printf '\nEach one links to its review and screenshots.\n'
@@ -49,13 +44,17 @@ if jq -e '.dropped | length > 0' <<< "${RESULT:-null}" > /dev/null 2>&1; then
   jq -r '.dropped[] | "- \(.note | tostring | gsub("\\s+"; " ")) **Why:** \(.why | tostring | gsub("\\s+"; " "))"' <<< "$RESULT"
   printf '\nWant one after all? Say so in a comment.\n</details>\n'
 fi
+if [[ -s uats.tsv ]]; then
+  printf '\n### UATs still open\n\nOptional, and separate from this playtest. Good to do first if you have a few minutes.\n\n'
+  while IFS=$'\t' read -r number title; do echo "- $title (#$number)"; done < uats.tsv
+fi
 app="the app"
 if [[ -n "$SITE" ]]; then app="[the live site]($SITE)"; fi
 cat <<END
 
 ### Your feedback
 
-Use $app for a few minutes, then copy this into a comment and fill in what applies. Rough notes are fine.
+Use $app the way you normally would. There is nothing to check off here: follow your curiosity, and think about what the app should be. Then copy this into a comment and fill in what applies. Rough notes are fine.
 
 \`\`\`
 **Broken**

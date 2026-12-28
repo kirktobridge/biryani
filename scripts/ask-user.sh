@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# After a merge: asks you to try items marked "ask", and asks what only you can answer.
+# After a merge: opens a UAT issue for each item marked "ask", and asks what only you
+# can answer.
 # Nothing else waits for the answers.
 set -e
 repo="repos/$GITHUB_REPOSITORY"
@@ -15,16 +16,14 @@ awk -F'|' '
   }' before.md > asked.tsv
 while IFS=$'\t' read -r id title; do
   if ! sed -n '/^## Done$/,$p' after.md | grep "^| $id |" | grep -q '✅'; then continue; fi
-  {
-    echo "@$GITHUB_REPOSITORY_OWNER, this just shipped: **$title** ($id, #$PR)."
-    if [[ -n "$SITE" ]]; then printf '\nTry it on [the live site](%s) in a few minutes, and refresh once if it looks unchanged.\n' "$SITE"; fi
-    printf '\nWhat changed and how it works is in #%s.\n' "$PR"
-    printf '\nComment here: what felt good, what was confusing or annoying, what you wished it did. %s\n' "$NOTE"
-    printf '\n**Close this issue when you are done.** Claude then turns your comments into backlog items. Take your time: other work carries on meanwhile.\n'
-  } > ask.md
+  # check-uat.sh made sure of this file before the merge.
+  if ! gh api "$repo/contents/docs/uat/$id.md?ref=$MERGED" -H 'Accept: application/vnd.github.raw+json' > uat.md; then
+    echo "::warning::$id has no docs/uat/$id.md, so there is no UAT for it."; continue
+  fi
+  ID="$id" TITLE="$title" OWNER="$GITHUB_REPOSITORY_OWNER" "$BIRYANI/scripts/uat-issue.sh" < uat.md > ask.md
   gh label create playtest --repo "$GITHUB_REPOSITORY" --force --color 1d76db --description "Your feedback on the app"
   gh label create one-item --repo "$GITHUB_REPOSITORY" --force --color c5def5 --description "Feedback on one shipped item"
-  number=$(gh api "$repo/issues" -f title="Try it: $title" -F body=@ask.md -f 'labels[]=playtest' -f 'labels[]=one-item' \
+  number=$(gh api "$repo/issues" -f title="UAT: $title" -F body=@ask.md -f 'labels[]=playtest' -f 'labels[]=one-item' \
     -f "assignees[]=$GITHUB_REPOSITORY_OWNER" --jq .number)
   # Locked issues still take comments from you, but not from strangers.
   gh api -X PUT "$repo/issues/$number/lock" --silent

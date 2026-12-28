@@ -32,8 +32,8 @@ project's tests after editing it.
    example and the risk under **Needs you**. A plain bug they reported needs no OK.
 7. **Decide on feedback now**, not at build time. Put `ask` under **Feedback** when
    how it feels matters: a new view or flow, or anything sized L. Leave it blank
-   for fixes and small tweaks. An `ask` item still ships; the user is asked to try
-   it right away while other work carries on. If a new item builds on one that is
+   for fixes and small tweaks. An `ask` item still ships; the user then gets a short
+   UAT with what only they can judge, while other work carries on. If a new item builds on one that is
    waiting for feedback, say so under **Needs you**.
 8. If something can't be built until the user decides, put the question in
    **Needs you**, in plain words with a real example. When the likely answers are
