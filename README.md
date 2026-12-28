@@ -12,8 +12,8 @@ merges what passes, and comes back to you with a short Q&A when it needs you.
 - [How it works](docs/HOW-IT-WORKS.md): what each part does, and your part in it
 - [The brain](docs/BRAIN.md): where sharing your Claude usage across projects is heading
 
-**Status:** extracted from [Scheddy](https://github.com/kirktobridge/scheddy), which
-still runs its own copy. No project uses this one yet.
+**Status:** extracted from [Scheddy](https://github.com/kirktobridge/scheddy), the
+first project to run on it. Not at version 1 yet.
 
 ## One place for the limits
 

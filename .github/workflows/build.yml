@@ -28,15 +28,53 @@ on:
         required: true
 
 jobs:
+  # Answers right away when you tick Start, even while another run is busy.
+  start:
+    if: >-
+      github.event_name == 'issues' && github.event.action == 'edited' &&
+      github.event.issue.state == 'open' &&
+      github.event.issue.user.login == 'github-actions[bot]' &&
+      contains(github.event.issue.body, '<!-- biryani:ready -->') &&
+      contains(github.event.issue.body, '- [x] **Start the playtest**')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      # This version of Biryani, kept outside the project's folder.
+      - uses: actions/checkout@v6
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .biryani
+          persist-credentials: false
+      - name: Set up Biryani
+        env:
+          SHARED_REPO: ${{ job.workflow_repository }}
+        run: |
+          rm -rf "$RUNNER_TEMP/biryani"
+          mv .biryani "$RUNNER_TEMP/biryani"
+          { echo "BIRYANI=$RUNNER_TEMP/biryani"; echo "SHARED_REPO=$SHARED_REPO"; } >> "$GITHUB_ENV"
+      - run: $BIRYANI/scripts/start-playtest.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
+
   build:
-    # Closing a playtest issue means "I'm done giving feedback". The feedback form
-    # counts as soon as it's submitted.
+    # Closing a playtest issue means "I'm done giving feedback", and ticking Start in
+    # one asks for the Q&A. The feedback form counts as soon as it's submitted.
     if: >-
       github.event_name != 'issues' ||
       (contains(github.event.issue.labels.*.name, 'playtest') &&
       (github.event.action == 'closed' ||
-      (contains(github.event.issue.labels.*.name, 'feedback') &&
-      contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.issue.author_association))))
+      (github.event.action == 'opened' &&
+      contains(github.event.issue.labels.*.name, 'feedback') &&
+      contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.issue.author_association)) ||
+      (github.event.action == 'edited' &&
+      github.event.issue.user.login == 'github-actions[bot]' &&
+      contains(github.event.issue.body, '<!-- biryani:ready -->') &&
+      contains(github.event.issue.body, '- [x] **Start the playtest**'))))
     runs-on: ubuntu-latest
     timeout-minutes: 85
     concurrency:
@@ -185,6 +223,12 @@ jobs:
             a ticked one ("- [x]") is a yes, including those under "I would build these",
             and an unticked one there is a no. A question with nothing ticked and no
             comment is still open. Feedback.md can be empty if they only ticked boxes.
+            Anything quoted there under "What you already wrote" is the user's own
+            feedback too. Treat it like the rest.
+
+            The app may have changed since that message was written. Check each ticked
+            point against the code and the backlog: skip what is done or no longer
+            applies, and merge what overlaps with an open item into it.
 
             Read all of it, then sort it into docs/BACKLOG.md with the loop:backlog skill.
             Nobody is watching, so don't ask here: put what only the user can decide
@@ -220,14 +264,15 @@ jobs:
           github_token: ${{ github.token }}
           allowed_bots: github-actions # back-to-back runs
           prompt: |
-            The backlog is done and the user is about to try the app. Prepare the few
+            The user is about to try the app. Prepare the few
             decisions they need to make, so they only answer what matters. They are not
             a software engineer: write plainly, about what they would see or do.
 
             Read .feedback/notes.md (what reviewers noticed), .feedback/open.tsv (items
             waiting on an answer: ID, title, question) and .feedback/shipped.md (what
-            shipped). Check every note against the code and docs/BACKLOG.md first. Some
-            are wrong, already fixed, or not worth doing.
+            shipped). .feedback/said.md is what the user already wrote about it: don't
+            ask that again. Check every note against the code and docs/BACKLOG.md first.
+            Some are wrong, already fixed, covered by an open item, or not worth doing.
 
             Put each note in exactly one place, and merge ones that belong together:
             - build: clearly worth doing and cheap, with no real choice to make. Give a
@@ -243,14 +288,15 @@ jobs:
             --max-turns 60
             --allowedTools "Read,Grep,Glob,Bash(git diff:*),Bash(git log:*),Bash(git show:*)"
             --json-schema '{"type":"object","properties":{"build":{"type":"array","items":{"type":"object","properties":{"title":{"type":"string"},"why":{"type":"string"}},"required":["title","why"]}},"questions":{"type":"array","maxItems":12,"items":{"type":"object","properties":{"id":{"type":"string"},"question":{"type":"string"},"detail":{"type":"string"},"options":{"type":"array","minItems":2,"maxItems":4,"items":{"type":"string"}},"recommended":{"type":"string"}},"required":["id","question","detail","options","recommended"]}},"dropped":{"type":"array","items":{"type":"object","properties":{"note":{"type":"string"},"why":{"type":"string"}},"required":["note","why"]}}},"required":["build","questions","dropped"]}'
-      - name: Open the playtest issue
+      - name: Post the playtest Q&A
         if: steps.go.outputs.mode == 'ask'
         env:
           GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ steps.pick.outputs.issue }}
           RESULT: ${{ steps.ask.outputs.structured_output }}
           SITE: ${{ steps.settings.outputs.site }}
           NOTE: ${{ steps.settings.outputs.note }}
-        run: $BIRYANI/scripts/open-playtest.sh
+        run: $BIRYANI/scripts/post-playtest.sh
 
       - name: Save unfinished work
         id: save

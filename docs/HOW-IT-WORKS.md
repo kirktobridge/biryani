@@ -14,10 +14,12 @@ using Claude, it checks how much of your plan is left:
 | Claude's pull request is waiting for checks, or for you | Stops | No |
 | Claude's pull request failed, or conflicts with `main` | Fixes it | Yes |
 | Claude's review was cut off | Restarts the review | Yes |
+| A playtest is under way | Stops, so the app holds still | No |
+| You ticked Start in the playtest issue | Sorts waiting feedback, then prepares the Q&A | Yes |
 | An item an earlier run didn't finish | Carries on with it | Yes |
 | Feedback: a playtest issue you closed, or a form you sent | Turns it into backlog items | Yes |
 | An open backlog item | Builds it and opens a pull request | Yes |
-| Nothing to build | Checks the reviewer's notes and opens a "Playtest time" issue, once | Yes |
+| Nothing to build | Offers you a playtest, once | No |
 
 The project's own checks then run on the pull request. If they pass,
 [review.yml](../.github/workflows/review.yml) has a separate Claude session with
@@ -34,11 +36,13 @@ again after a skipped turn, a failure or a cancelled run.
   playtest issue, or in a chat with Claude, releases it.
 - **"Try it" issues** appear as soon as an item marked `ask` in the backlog's
   Feedback column ships. Comment, then close it. The loop doesn't wait for you.
-- **Playtest issues** are assigned to you, so GitHub notifies you. Claude has
-  already checked the reviewer's notes and turned them into a short Q&A. Tick your
-  answers, comment with what you noticed, then **close the issue**. That starts the
-  sorting right away, even with the timer off. Whatever is still ticked gets built,
-  so untick everything to skip the round.
+- **"Ready to playtest"** appears when nothing is left to build. It has a **Start**
+  box and no list, so it can wait as long as you like without costing anything or
+  going out of date. Close it without starting to skip the round.
+- **Start** has Claude check the reviewer's notes against the app as it is right then,
+  and put a short Q&A in the same issue. Tick your answers, comment with what you
+  noticed, then **close the issue**. Whatever is still ticked gets built, so untick
+  everything if you want none of it.
 - **"Questions before I build" issues** appear when your feedback or a plan leaves
   something only you can decide. Tick or comment, then close it. Only the items it
   names wait for you.
@@ -47,6 +51,21 @@ again after a skipped turn, a failure or a cancelled run.
 - **Pull requests assigned to you** need a decision. Claude stops on a pull
   request after four rounds, or if it can't make progress, and labels it
   `needs-you`. Remove the label to have it try again.
+
+### Which one first?
+
+Any order works. While a playtest is under way, the app holds still, and nothing you
+write gets lost.
+
+| What you do | What happens |
+|---|---|
+| Answer a "Try it", then wait | It's sorted into the backlog and built. "Ready to playtest" stays as it is |
+| Answer a "Try it", then tick Start | It's sorted first, then the Q&A takes it into account |
+| Tick Start with "Try it" issues still open | They move into the playtest, with anything you wrote there, and close themselves |
+| Tick Start while something is being built | That finishes first, and nothing new starts |
+| Tick Start over the usage limit | The Q&A waits until there is room |
+| Send the feedback form during a playtest | It's sorted after you close the playtest |
+| Tick Start, then walk away | After 24 hours building goes on. The Start box comes back, unless you had ticked or written something |
 
 ## Limits
 

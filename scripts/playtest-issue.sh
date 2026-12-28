@@ -1,14 +1,20 @@
 #!/usr/bin/env bash
-# Writes the text of the "Playtest time" issue. Used by open-playtest.sh.
+# Writes the text of the playtest Q&A. Used by post-playtest.sh.
 # Usage: RESULT='<json from Claude>' OWNER=<login> SITE=<url> NOTE=<reminder> playtest-issue.sh <folder>
 # The folder holds what "Decide what to do" collected:
 #   shipped.md  what merged since last time    notes.md  the reviewer's notes
 #   open.tsv    items waiting on an answer: ID <tab> title <tab> question
+#   tryits.tsv  the "Try it" issues it takes over    said.md  what you wrote there
 # Without a usable RESULT it lists the notes and questions as they are.
 set -euo pipefail
 cd "$1"
-touch shipped.md notes.md open.tsv
-echo "@$OWNER, the backlog is done. Time to play with the app and say what you think."
+touch shipped.md notes.md open.tsv tryits.tsv said.md
+echo "@$OWNER, time to play with the app and say what you think. It holds still until you close this issue."
+if [[ -s tryits.tsv ]]; then
+  printf '\n### Try these first\n\n'
+  while IFS=$'\t' read -r number title; do echo "- $title (#$number)"; done < tryits.tsv
+fi
+if [[ -s said.md ]]; then printf '\n### What you already wrote\n\n'; cat said.md; fi
 if [[ -s shipped.md ]]; then
   printf '\n### New since last time\n\n'; cat shipped.md
   printf '\nEach one links to its review and screenshots.\n'
