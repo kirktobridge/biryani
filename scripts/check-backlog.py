@@ -2,9 +2,11 @@
 """Checks that docs/BACKLOG.md has the format every script here reads. Says what is wrong,
 one thing per line, and fails. No Claude.  check-backlog.py [FILE, or - for what's piped in]
 
+With one file per item (docs/backlog/ORDER.md exists), backlog.py checks those instead.
+
 The format is in templates/docs/BACKLOG.md and the loop:backlog skill.
 """
-import re, sys
+import os, re, subprocess, sys
 
 TABLES = {
     'Open': ['ID', 'Title', 'Size', 'Plan', 'Feedback', 'Needs you'],
@@ -70,6 +72,8 @@ def problems(text):
 
 if __name__ == '__main__':
     path = sys.argv[1] if len(sys.argv) > 1 else 'docs/BACKLOG.md'
+    if len(sys.argv) == 1 and os.path.exists('docs/backlog/ORDER.md'):
+        sys.exit(subprocess.run([os.path.join(os.path.dirname(os.path.abspath(__file__)), 'backlog.py'), 'check']).returncode)
     try:
         text = (sys.stdin if path == '-' else open(path, encoding='utf-8')).read()
     except FileNotFoundError:

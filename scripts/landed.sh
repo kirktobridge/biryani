@@ -4,6 +4,11 @@
 set -e
 repo="repos/$GITHUB_REPOSITORY"
 echo "sha=$MERGED" >> "$GITHUB_OUTPUT"
+if [[ -s "$RUNNER_TEMP/numbers.txt" ]]; then
+  gh api "$repo/issues/$PR/comments" --silent -f body="In the backlog now:
+
+$(cat "$RUNNER_TEMP/numbers.txt")" || true
+fi
 # GitHub notices by itself. Deleting the branch before that would show it as closed.
 for _ in {1..12}; do
   if [[ "$(gh api "$repo/pulls/$PR" --jq .merged)" == true ]]; then

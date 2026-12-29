@@ -34,7 +34,8 @@ if [[ $status == 3 ]] && ! jq -e '(.checks // []) | length > 0' "$RUNNER_TEMP/se
 fi
 case $status in
   0) export MERGED; "$BIRYANI/scripts/landed.sh" ;;
-  2) "$BIRYANI/scripts/send-back.sh" 'It passed, but it conflicts with what landed on `main` in the meantime.' ;;
+  2) "$BIRYANI/scripts/send-back.sh" "It passed, but it can't be merged like this. $(cat "$RUNNER_TEMP/why.txt")" ;;
+  4) "$BIRYANI/scripts/on-hold.sh" ;;
   3) # The next run does it: see decide.sh and recheck.sh.
     gh api "$repo/issues/$PR/comments" --silent -f body="Passed. \`main\` has changed since the checks ran, so the next run checks both together before this is merged. That takes no Claude.
 

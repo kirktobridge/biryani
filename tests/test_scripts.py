@@ -349,6 +349,7 @@ def started(hours,text='Q&A\n- [x] a\n- [ ] b\n',changed=False):
 def G(body,st='open',**k): return [{**I(st,GEN,body=body)[0],'closed_at':'2026-12-29T00:00:00Z',**k}]
 def T1(n=11,title='Try it: Dark theme',labels=TRYS): return [{**I('open',labels)[0],'number':n,'title':title}]
 asks=lambda r,o,l,t:o==['mode=ask','issue=8']
+pick('Q&A: what waits for another item is no question',lambda r,o,l,t:asks(r,o,l,t) and [x.split('\t')[0] for x in open(t+'/open.tsv').read().split('\n') if x]==['B-41'],bl='## Open\n\n| B-40 | x | S | | | After B-41, B-39 |\n| B-41 | y | S | | | Which? |\n\n## Done\n',issues=G(ready(True)))
 holds=lambda r,o,l,t:o==['mode=stop'] and 'under way' in r.stdout
 builds=lambda r,o,l,t:o[0]=='mode=new'
 pick('waiting for Start does not stop building',builds,issues=G(ready(False)))
@@ -782,7 +783,7 @@ again('checks never get the key',on,'test -z "${GH_TOKEN:-}"')
 again('checks that read input do not eat the list',lambda *a:back(*a),'cat','false')
 again('main moves while checking: checks that too',lambda *a:onto(*a) and a[0].stdout.count('::group::')==2 and a[3]('git show main:src/c')=='5','true',hook=RACE)
 again('main keeps moving: waits, nothing lands',lambda r,o,l,q:r.returncode==0 and o==[] and 'keeps moving' in r.stdout and 'Merge pull' not in q('git log --format=%s main') and 'comments' not in l,'true',hook=RACE.replace('[ -e ran ] && exit 0; touch ran;','').replace('echo 5','date +%N'))
-again('no list of checks: fails, never lands',lambda r,o,l,q:r.returncode==1 and 'Merge pull' not in q('git log --format=%s main'))
+again('the list of checks is gone: lands like before, and says so',lambda *a:onto(*a) and '::warning::' in a[0].stdout)
 again('closed meanwhile: fails, never lands',lambda r,o,l,q:r.returncode==1 and 'Merge pull' not in q('git log --format=%s main'),'true',state='closed')
 SE='$BIRYANI/scripts/settings.sh'
 for n,x,ok in(('a list',['a "b" | c'],1),('nothing',None,1),('text','npm test',0),('an empty command',[' '],0),('two lines',['a\nb'],0)):
@@ -812,6 +813,194 @@ def rush(seed):
 if ONLY in 'rush':
     out=[rush(s) for s in range(6)]; tell('rush: main never breaks, and nothing is lost or left without a word',all(x[0] for x in out),[x[1] for x in out if not x[0]])
     tell('rush: some landed and some were sent back, so this tested something',sum(len(x[1][3]) for x in out)>6 and sum(len(x[1][4]) for x in out)>2,[x[1][3:6] for x in out])
+
+# ---- One file per item: backlog.py, and how things land with it ----
+def item(i,st='open',body='',**k):
+    h=dict(id=i,title=k.pop('title',i+' title'),status=st,size=k.pop('size','S'),**k)
+    return '---\n'+''.join(f'{a}: {b}\n' for a,b in h.items())+'---\n'+body
+def filed(items,order=(),plans=()):
+    """{path: text} of a whole backlog, with the table a script would write"""
+    d=Path(tempfile.mkdtemp()); put_(d,{**{f'docs/backlog/{i}.md':x for i,x in items.items()},'docs/backlog/ORDER.md':'# Your order\n\n'+''.join(f'- {i}\n' for i in order),'docs/BACKLOG.md':TPL,**{f'docs/{p}':'plan\n' for p in plans}})
+    r=subprocess.run([BK,'table'],cwd=d,text=True,capture_output=True); (d/'docs/BACKLOG.md').write_text(r.stdout); return d
+def put_(d,files):
+    for p,x in files.items(): (Path(d)/p).parent.mkdir(parents=True,exist_ok=True); (Path(d)/p).write_text(x)
+BK=ROOT+'/scripts/backlog.py'; ENV_={**os.environ,'TODAY':'2026-12-30'}
+def lines(d): return [x for x in (Path(d)/'docs/BACKLOG.md').read_text().split('\n') if x.startswith('| B-') or x.startswith('| new-')]
+def ids_(d): return [x.split('|')[1].strip() for x in lines(d)]
+def checks(name,items,*words,order=(),plans=(),chat=False):
+    d=filed(items,order,plans); r=subprocess.run([ROOT+'/scripts/check-backlog.py'] if not chat else [BK,'check','--chat'],cwd=d,text=True,capture_output=True)
+    tell('files: '+name,(r.returncode==1 and len(r.stdout.splitlines())==len(words) and all(w in r.stdout for w in words)) if words else (r.returncode==0 and r.stdout==''),r.stdout+r.stderr)
+D1='2026-01-01'; one_={'B-01':item('B-01','done',finished=D1),'B-02':item('B-02')}
+checks('fine',one_,order=['B-02','B-01'])
+checks('text below the header is never read',{'B-02':item('B-02',body='\nstatus: done\ndepends_on: B-99\n---\nid: x\n')})
+checks('an unknown line',{'B-02':item('B-02',color='red')},'"color: red" is not one of')
+checks('a line that is no field',{'B-02':item('B-02').replace('size','oops\nsize')},'"oops" is not one of')
+checks('the same line twice',{'B-02':item('B-02').replace('size','title: x\nsize')},'title is there twice')
+checks('another ID than the file',{'B-02':item('B-03')},'its id must be B-02')
+checks('a wrong status, size, type and feedback',{'B-02':item('B-02','shipped',size='XL',type='bug',feedback='yes')},'status must be','size must be','type must be','feedback must be')
+checks('a bar',{'B-02':item('B-02',title='a | b')},"can't contain")
+checks('a date that does not exist',{'B-01':item('B-01','done',finished='2026-02-30')},'must be a date')
+checks('dropped without a reason',{'B-02':item('B-02','dropped')},'say why')
+checks('a plan that is not there',{'B-02':item('B-02',plan='[Plan](plans/x.md)')},'a file that exists')
+checks('a plan that is there',{'B-02':item('B-02',plan='[Plan](plans/x.md)')},plans=['plans/x.md'])
+checks('depends on nothing that exists',{'B-02':item('B-02',depends_on='B-77')},"B-77, which doesn't exist")
+checks('words under depends_on',{'B-02':item('B-02',depends_on='the new menu')},'only IDs')
+checks('two that wait for each other',{'B-02':item('B-02',depends_on='B-03'),'B-03':item('B-03',depends_on='B-02')},'B-02 -> B-03 -> B-02')
+checks('a circle of four, with a way in',{f'B-0{i}':item(f'B-0{i}',depends_on=x) for i,x in((1,'B-02'),(2,'B-03'),(3,'B-04'),(4,'B-05'),(5,'B-02'))},'B-02 -> B-03 -> B-04 -> B-05 -> B-02')
+checks('needs itself',{'B-02':item('B-02',depends_on='B-02')},'B-02 -> B-02')
+checks('done before what it needs',{'B-02':item('B-02'),'B-03':item('B-03','done',finished=D1,depends_on='B-02')},"can't be done before B-02")
+checks('the order: more than an ID',one_,'only "- B-17"',order=['B-02 because I say so'])
+checks('the order: twice, and unknown',one_,'is there twice',"B-50 doesn't exist",order=['B-02','B-02','B-50'])
+gone_={'B-02':item('B-02','dropped',reason='no'),'B-03':item('B-03',depends_on='B-02')}
+checks('drops what another needs, in a chat: refused',gone_,'it needs B-02, which was dropped',chat=True)
+checks('the same, but it asks',{**gone_,'B-03':item('B-03',depends_on='B-02',needs_you='And now?')},chat=True)
+
+# The order.
+def sorted_(name,items,want,order=()): d=filed(items,order); tell('order: '+name,ids_(d)==want.split(),lines(d))
+sorted_('fixes, then what unblocks most, then small, then old',{'B-01':item('B-01',size='L'),'B-02':item('B-02',size='S'),'B-03':item('B-03',size='S'),'B-04':item('B-04',size='L',type='fix'),'B-05':item('B-05',size='L'),'B-06':item('B-06',depends_on='B-05'),'B-07':item('B-07',depends_on='B-06')},'B-04 B-05 B-06 B-02 B-03 B-07 B-01')
+sorted_('yours first',{f'B-0{i}':item(f'B-0{i}') for i in range(1,5)},'B-04 B-02 B-01 B-03',order=['B-04','B-02'])
+sorted_('what yours needs goes before it',{'B-01':item('B-01'),'B-02':item('B-02',depends_on='B-03'),'B-03':item('B-03',size='L')},'B-03 B-02 B-01',order=['B-02'])
+d=filed({'B-02':item('B-02'),'B-03':item('B-03',depends_on='B-02, B-01'),'B-01':item('B-01','done',finished=D1)}); tell('order: the loop skips what waits, and nobody is asked',lines(d)[1]=='| B-03 | B-03 title | S | | | After B-02 |',lines(d))
+
+# Landing, in a real repo. Each side changes the same base.
+def meet(items,main,mine,order=(),plans=(),chat=False):
+    """What main becomes when 'mine' lands on 'main': (exit code, what it says, folder, numbers)"""
+    d=filed(items,order,plans); sh(f'git init -q -b main; {IDENT} git add -A; git commit -qm base; git switch -qc mine',d)
+    apply=lambda c:[(Path(d)/p).unlink() if x is None else put_(d,{p:x}) for p,x in c.items()]
+    apply(mine); sh('git add -A; git commit -qm mine --allow-empty; git switch -q main',d); apply(main)
+    t=subprocess.run([BK,'table'],cwd=d,text=True,capture_output=True).stdout; (d/'docs/BACKLOG.md').write_text(t); sh('git add -A; git commit -qm theirs --allow-empty',d)
+    x=subprocess.run(['git','merge-tree','--write-tree','main','mine'],cwd=d,text=True,capture_output=True)
+    if x.returncode: return 'clash',x.stdout,d,''
+    r=subprocess.run([BK,'land',x.stdout.strip(),'main','mine'],cwd=d,text=True,capture_output=True,env={**ENV_,'NUMBERS':str(d/'n'),**({'CHAT':'yes'} if chat else {})})
+    if r.returncode==0: sh(f'git read-tree {r.stdout.strip()}; rm -rf docs; git checkout-index -a',d)
+    return r.returncode,r.stderr,d,(d/'n').read_text() if (d/'n').exists() else ''
+F=lambda i:f'docs/backlog/{i}.md'; at=lambda d,i:(d/F(i)).read_text(); same_check=lambda d:subprocess.run([ROOT+'/scripts/check-backlog.py','docs/BACKLOG.md'],cwd=d,capture_output=True).returncode==0
+base_={'B-79':item('B-79',plan='[Plan](plans/t.md)'),'B-80':item('B-80')}; P_=['plans/t.md']
+r=meet(base_,{F('B-94'):item('B-94')},{F('new-rows'):item('new-rows',depends_on='B-79, new-rows-2',body='See new-rows-2.\n'),F('new-rows-2'):item('new-rows-2'),'docs/plans/rows.md':'new-rows needs new-rows-2, not my-new-rows.\n'},plans=P_)
+tell('land: numbers are given out when it lands (Scheddy B-94)',r[0]==0 and 'depends_on: B-79, B-96' in at(r[2],'B-95') and 'See B-96.' in at(r[2],'B-95') and (r[2]/'docs/plans/rows.md').read_text()=='B-95 needs B-96, not my-new-rows.\n' and 'written: 2026-12-30' in at(r[2],'B-95') and r[3].split('\n')[0]=='- B-95: new-rows title' and not list(r[2].glob('docs/backlog/new-*')) and same_check(r[2]),r)
+r=meet({'B-02':item('B-02'),'B-09':item('B-09','dropped',reason='x')},{},{F('new-a'):item('new-a')}); tell('land: a number of something dropped is never used again',r[0]==0 and (r[2]/F('B-10')).exists(),r)
+r=meet(base_,{F('B-80'):item('B-80',needs_you='Which? Options: a; b')},{F('B-79'):item('B-79','done',plan='[Plan](plans/t.md)')},plans=P_)
+tell('land: finishing one next to an answer (Scheddy #129, B-80)',r[0]==0 and 'finished: 2026-12-30' in at(r[2],'B-79') and '| B-79 | B-79 title | [Plan](plans/t.md) | ✅ 2026-12-30 |' in lines(r[2]) and '| B-80 | B-80 title | S | | | Which? Options: a; b |' in lines(r[2]),r)
+dn=item('B-79','done',plan='[Plan](plans/t.md)')
+r=meet(base_,{F('B-79'):item('B-79',plan='[Plan](plans/t.md)',needs_you='On hold: may be replaced')},{F('B-79'):dn},plans=P_); tell('land: put on hold while it was being built (Scheddy B-79)',r[0] in(4,'clash') and (r[0]=='clash' or 'On hold' in r[1]),r)
+r=meet(base_,{F('B-79'):item('B-79',plan='[Plan](plans/t.md)').replace('B-79 title','Another title')},{F('B-79'):dn},plans=P_); tell('land: reworded while it was being built',r[0] in(2,'clash'),r)
+r=meet(base_,{F('B-80'):item('B-80',title='Reworded')},{F('B-80'):item('B-80',needs_you='Which?')},plans=P_); tell('land: two change the same item in different places',r[0]==2 and 'B-80 was changed on main as well' in r[1],r)
+r=meet(base_,{'docs/plans/t.md':'plan\nand more\n'},{F('B-79'):dn},plans=P_); tell('land: its plan changed while it was being built',r[0]==2 and 'the plan of B-79' in r[1],r)
+r=meet(base_,{'docs/plans/t.md':'plan\nand more\n'},{F('B-80'):item('B-80','done')},plans=P_); tell('land: another plan changed: fine',r[0]==0,r)
+# The owner's first scenario, both ways round.
+drop={F('B-80'):item('B-80','dropped',reason='not needed')}; adds={F('new-x'):item('new-x',depends_on='B-80')}
+for n,a,b in(('dropped first',drop,adds),('added first',{F('B-81'):item('B-81',depends_on='B-80')},drop)):
+    r=meet(base_,a,b,plans=P_); tell('land: one drops what another needs, '+n+': it asks',r[0]==0 and 'needs_you: This needs B-80 (B-80 title), which was dropped. What now? Options: Drop' in at(r[2],'B-81') and 'which was dropped. What now?' in [x for x in lines(r[2]) if 'B-81' in x][0] and same_check(r[2]),r)
+    r=meet(base_,a,b,plans=P_,chat=True); tell('land: the same from a chat, '+n+': refused',r[0]==2 and 'Ask the user' in r[1],r)
+r=meet(base_,{F('B-79'):item('B-79',plan='[Plan](plans/t.md)',depends_on='B-80')},{F('B-80'):item('B-80',depends_on='B-79')},plans=P_); tell('land: together they wait for each other',r[0]==2 and 'wait for each other' in r[1],r)
+r=meet(base_,{},{F('B-80'):None},plans=P_); tell('land: a deleted item',r[0]==2 and 'was deleted' in r[1],r)
+r=meet(base_,{},{'docs/BACKLOG.md':'mine\n'},plans=P_); tell('land: the table edited by hand',r[0]==2 and 'written by a script' in r[1],r)
+r=meet(base_,{F('B-79'):item('B-79','done',plan='[Plan](plans/t.md)')},{'docs/backlog/ORDER.md':'- B-80\n- B-79\n'},plans=P_); tell('land: a new order while the first one ships',r[0]==0 and ids_(r[2])==['B-80','B-79'],r)
+
+# In a branch, before anything lands.
+def branch(name,change,want):
+    d=filed({**one_,'B-20':item('B-20',feedback='ask')}); sh(f'git init -q -b main; {IDENT} git add -A; git commit -qm a; git update-ref refs/remotes/origin/main HEAD; git switch -qc b',d); put_(d,change); sh('git add -A; git commit -qm b',d)
+    a,b=(subprocess.run([ROOT+'/scripts/'+x],cwd=d,text=True,capture_output=True,env={**os.environ,'BIRYANI':ROOT}) for x in('check-backlog.py','check-uat.sh')); tell('branch: '+name,want(a,b),(a,b))
+branch('a new item',{F('new-a'):item('new-a')},lambda a,b:a.returncode==0 and b.returncode==0)
+branch('a number it picked itself',{F('B-21'):item('B-21')},lambda a,b:a.returncode==1 and 'hands out numbers' in a.stdout)
+branch('the table by hand',{'docs/BACKLOG.md':'x\n'},lambda a,b:a.returncode==1 and 'written by a script' in a.stdout)
+branch('done without its UAT',{F('B-20'):item('B-20','done',feedback='ask')},lambda a,b:a.returncode==0 and b.returncode==1 and 'B-20.md is missing' in b.stdout)
+branch('done with its UAT',{F('B-20'):item('B-20','done',feedback='ask'),'docs/uat/B-20.md':head_+ok_case%1},lambda a,b:a.returncode==0 and b.returncode==0)
+
+# The whole way: a chat saves, merge.sh lands.
+def whole(name,main,mine,want):
+    d=filed({**base_,'B-20':item('B-20')},plans=P_); add=lambda c:[put_(d,{p:x}) for p,x in c.items()]
+    sh(f"git init -q -b main; {IDENT} git add -A; git commit -qm base; git clone -q --bare . r.git; git -C r.git config uploadpack.allowAnySHA1InWant true; git remote add origin $PWD/r.git; git switch -qc auto/run-1",d)
+    add(mine); sh('git add docs; git commit -qm mine; git push -q origin HEAD; git switch -q main',d)
+    add(main); sh("git add docs; git commit -qm theirs --allow-empty; git push -q origin main; git switch -q --detach; git merge -q --no-ff -m pull auto/run-1; git push -q origin HEAD:refs/pull/5/merge",d); q=git_in(str(d)); head=q('git rev-parse auto/run-1')
+    res.append(run("echo '{\"checks\":[\"true\"]}' > settings.json\n"+M,'whole: '+name,[('pulls/5/files',[{'filename':'docs/BACKLOG.md'}]),('pulls/5',{'title':'t','merged':True,'state':'open','draft':False,'head':{'sha':head}})],{**E,'SHA':head,'GITHUB_SHA':q('git rev-parse refs/pull/5/merge'),'PROJECT_URL':str(d/'r.git'),'GH_TOKEN':'t'},want=lambda r,o,l,t:want(r,o,l,q)))
+swap=lambda i,a,b:{F(i):base_[i].replace(a,b)}
+whole('a new item lands, and the pull request says its number',swap('B-80','size: S','size: S\nneeds_you: Q?'),{F('new-a'):item('new-a',title='Rows')},lambda r,o,l,q:'sha='+q('git rev-parse main') in o and 'In the backlog now:' in l and '- B-81: Rows' in l and '| B-81 | Rows |' in q('git show main:docs/BACKLOG.md'))
+whole('on hold: it is yours, and can be tried again',{F('B-79'):base_['B-79'].replace('\n---\n','\nneeds_you: On hold\n---\n')},swap('B-79','status: open','status: done'),lambda r,o,l,q:r.returncode==0 and o==[] and 'labels[]=needs-you' in l and 'On hold' in l and 'biryani:recheck' in l)
+whole('its plan changed: back to Claude, with the reason',{'docs/plans/t.md':'other\n'},swap('B-79','status: open','status: done'),lambda r,o,l,q:r.returncode==0 and o==[] and 'the plan of B-79, was changed' in l and 'biryani:send-back' in l)
+def chat(name,do,want):
+    d=filed({'B-17':item('B-17'),'B-18':item('B-18')}); seed=''.join(f"mkdir -p $(dirname {p.relative_to(d)}); cat > {p.relative_to(d)} <<'X9'\n{p.read_text()}X9\n" for p in d.rglob('*.md'))
+    idea('chat: '+name,'git fetch -q origin; git reset -q --hard origin/main\n'+do,want,later=seed)
+W="printf -- '---\\nid: new-rows\\ntitle: Rows\\nstatus: open\\nsize: S\\n%b---\\n' "
+chat('a new item, without a number',W+"'' > docs/backlog/new-rows.md",lambda r,l,q:r.returncode==0 and 'SAVED: ' in r.stdout and 'get their number' in r.stdout and 'id: new-rows' in q('git show HEAD:docs/backlog/new-rows.md'))
+chat('depends on nothing that exists',W+"'depends_on: B-55\\n' > docs/backlog/new-rows.md",refused("B-55, which doesn't exist"))
+chat('the table by hand',"echo x >> docs/BACKLOG.md",refused('written by a script'))
+chat('drops what another needs',"sed -i 's/^status: open/status: dropped/; s/^size/reason: no\\nsize/' docs/backlog/B-17.md; sed -i 's/^size/depends_on: B-17\\nsize/' docs/backlog/B-18.md",refused('Ask the user'))
+idea('chat: started before the project was converted',ROW,refused('one file per item'),later="mkdir -p docs/backlog; printf -- '---\\nid: B-17\\ntitle: Trips\\nstatus: open\\nsize: S\\n---\\n' > docs/backlog/B-17.md; echo '- B-17' > docs/backlog/ORDER.md; ")
+
+# Random edits by three at a time, landing one after another: new items, answers, finished and
+# dropped ones, dependencies and orders. Whatever lands, these must hold on every main.
+def scramble(seed):
+    rnd=random.Random(seed); n=rnd.randint(3,7); start={}
+    for i in range(1,n+1):
+        dep=[f'B-0{x}' for x in range(1,i) if rnd.random()<.3]; start[f'B-0{i}']=item(f'B-0{i}',size=rnd.choice('SML'),**({'depends_on':', '.join(dep)} if dep else {}))
+    d=filed(start,rnd.sample(list(start),rnd.randint(0,n))); sh(f'git init -q -b main; {IDENT} git add -A; git commit -qm base; git tag base',d); gave=set(start); wants=[]
+    for who in 'abc':
+        sh(f'git switch -q --detach base; git switch -qc {who}',d); did={}
+        for _ in range(rnd.randint(1,3)):
+            i=rnd.choice(list(start)); k=rnd.choice(['new','new','ask','ship','drop','needs','order']); path=d/F(i); text=path.read_text(); fresh=f'new-{rnd.choice(["rows","rows-two","box"])}'
+            if k=='new': (d/F(fresh)).write_text(item(fresh,title=f'{who} {fresh}',**({'depends_on':i} if rnd.random()<.6 else {}))); did[fresh]='new'
+            elif k=='order': (d/'docs/backlog/ORDER.md').write_text('- '+'\n- '.join(rnd.sample(list(start),2))+'\n')
+            elif i in did: continue
+            else:
+                did[i]=k
+                if k=='needs': o=rnd.choice(list(start)); text=re.sub('depends_on.*\n','',text).replace('\n---\n',f'\ndepends_on: {o}\n---\n',1)
+                else: text=text.replace('\n---\n',f'\nneeds_you: {who}? Options: a; b\n---\n',1) if k=='ask' else text.replace('status: open','status: '+{'ship':'done','drop':'dropped'}[k]).replace('\n---\n','\nreason: no\n---\n' if k=='drop' else '\n---\n',1)
+                path.write_text(text)
+        sh('git add -A; git commit -qm x --allow-empty',d); wants.append((who,did))
+    sh('git switch -q main',d); seen={'landed':0,'refused':0,'asked':0,'new':0}
+    for who,did in rnd.sample(wants,3):
+        x=subprocess.run(['git','merge-tree','--write-tree','main',who],cwd=d,text=True,capture_output=True)
+        r=x if x.returncode else subprocess.run([BK,'land',x.stdout.strip(),'main',who],cwd=d,text=True,capture_output=True,env={**ENV_,'NUMBERS':str(d/'.git/n')})
+        if r.returncode: seen['refused']+=1; assert r.returncode in(1,2,4) and (x.returncode or r.returncode!=1),(seed,r.stderr); continue
+        before={p.stem:p.read_text() for p in d.glob('docs/backlog/*-*.md')}; sh(f'git reset -q --hard $(git commit-tree {r.stdout.strip()} -p main -p {who} -m land)',d); seen['landed']+=1
+        now={p.stem:p.read_text() for p in d.glob('docs/backlog/*-*.md')}; new=set(now)-set(before); st={i:re.search('status: (.*)',x)[1] for i,x in now.items()}; needs={i:(re.findall('depends_on: (.*)',x) or [''])[0].replace(',','').split() for i,x in now.items()}
+        seen['asked']+=sum('which was dropped. What now?' in x for x in now.values()); seen['new']+=len(new)
+        if set(before)-set(now): return seed,'an item got lost'
+        if len(new)!=sum(v=='new' for v in did.values()) or new&gave or any(not i.startswith('B-') for i in now): return seed,'numbers',new
+        gave|=new
+        if any(f'title: {who} ' not in now[i] for i in new): return seed,'someone else\'s title'
+        for i,k in did.items():
+            if k=='ship' and st[i]!='done' or k=='drop' and st[i]!='dropped' or k=='ask' and f'needs_you: {who}?' not in now[i]: return seed,'a change got lost',i,k
+        for i in before:
+            if i not in did and re.sub('needs_you.*\n','',now[i])!=re.sub('needs_you.*\n','',before[i]): return seed,'someone else\'s item changed',i
+        rows={l.split('|')[1].strip():[c.strip() for c in l.split('|')[1:-1]] for l in lines(d)}; free=[i for i in ids_(d) if st[i]=='open' and rows[i][5]=='']
+        if sorted(ids_(d))!=sorted(now): return seed,'the table misses something'
+        for i in now:
+            if st[i]=='open' and any(st[x]=='open' for x in needs[i]) and i in free: return seed,'could start too early',i
+            if st[i]=='open' and any(st[x]=='dropped' for x in needs[i]) and i in free: return seed,'needs what was dropped',i
+            if any(x not in now for x in needs[i]): return seed,'depends on nothing',i
+        o=[i for i in ids_(d) if st[i]=='open']
+        if any(x in o and o.index(x)>o.index(i) for i in o for x in needs[i]): return seed,'order',o
+        if subprocess.run([ROOT+'/scripts/check-backlog.py','docs/BACKLOG.md'],cwd=d,capture_output=True).returncode: return seed,'format'
+        if sh(f'{BK} tidy main',d)!=sh('git rev-parse main^{tree}',d): return seed,'not finished in one go'
+    return seen
+if ONLY in 'scramble':
+    from concurrent.futures import ThreadPoolExecutor
+    first=int(os.environ.get('SEED','0')); out=list(ThreadPoolExecutor(4).map(scramble,range(first,first+int(os.environ.get('ROUNDS','24')))))
+    bad_ones=[x for x in out if not isinstance(x,dict)]; tell('scramble: nothing lost, doubled, too early or left hanging',not bad_ones,bad_ones[:5])
+    total={k:sum(x[k] for x in out if isinstance(x,dict)) for k in('landed','refused','asked','new')}; tell(f'scramble: and it tested something {total}',min(total.values())>4,total)
+
+# tidy.sh: converting, going back, and repairing main.
+def tidy(name,want,setting='files',old=IDEA.replace('| S | | | |','| S | [Plan 1](plans/plan-1-x.md) | ask | |'),items=None,open_=[],wip=[],hook='',**env):
+    d=tempfile.mkdtemp(); f=filed(items) if items else Path(tempfile.mkdtemp())
+    if not items: put_(f,{'docs/BACKLOG.md':old,'docs/plans/plan-1-x.md':'p\n'})
+    sh(f'git init -q -b main; {IDENT} git add -A; git commit -qm base; git clone -q --bare . {d}/r.git',f)
+    if hook: Path(d+'/r.git/hooks/pre-receive').write_text('#!/bin/sh\n'+hook); os.chmod(d+'/r.git/hooks/pre-receive',0o755)
+    res.append(run(f"echo '{json.dumps({'backlog':setting} if setting else {})}' > settings.json\n"+script('tidy'),'tidy: '+name,[('pulls?state=open',open_),('state=all&head',[]),('matching-refs',wip)],{'PROJECT_URL':d+'/r.git','GH_TOKEN':'t',**env},want=lambda r,o,l,t:want(r,o,git_in(d))))
+still=lambda r,o,q:r.returncode==0 and o==[] and q('git log --format=%s main')=='base'
+tidy('converts',lambda r,o,q:r.returncode==0 and o==['sha='+q('git rev-parse main')] and 'title: Trips\nstatus: open\nsize: S\nplan: [Plan 1](plans/plan-1-x.md)\nfeedback: ask\n' in q('git show main:docs/backlog/B-17.md') and '| B-17 | Trips | S | [Plan 1](plans/plan-1-x.md) | ask | |' in q('git show main:docs/BACKLOG.md') and '- B-17' in q('git show main:docs/backlog/ORDER.md'))
+tidy('off: nothing happens',still,setting=None)
+tidy('waits for an open pull request',still,open_=[{'number':5,'draft':False,'head':{'ref':'auto/run-1'}}])
+tidy('waits for a half-built item',still,wip=[{'ref':'refs/heads/auto/run-9'}])
+tidy('a draft can wait, so it does not wait for that',lambda r,o,q:len(o)==1,open_=[{'number':5,'draft':True,'head':{'ref':'auto/idea-x'}}])
+tidy('paused',still,PAUSED='true')
+for n,x in(('the same ID twice',IDEA.replace('B-01','B-17')),('a cell too many',IDEA.replace('Trips','Tr | ips')),('no table',IDEA.replace('## Done','## Finished'))): tidy('will not convert '+n,lambda r,o,q:r.returncode==1 and '::error::' in r.stdout and q('git log --format=%s main')=='base',old=x)
+tidy('goes back to one table',lambda r,o,q:len(o)==1 and q('git ls-tree -r --name-only main')=='docs/BACKLOG.md' and 'script writes' not in q('git show main:docs/BACKLOG.md') and '| B-03 | B-03 title | S | | | |' in q('git show main:docs/BACKLOG.md'),setting=None,items={'B-02':item('B-02'),'B-03':item('B-03',depends_on='B-02')})
+tidy('all in order: nothing to do',still,items=one_)
+tidy('merged by hand: gets its number',lambda r,o,q:len(o)==1 and 'id: B-03' in q('git show main:docs/backlog/B-03.md') and '| B-03 |' in q('git show main:docs/BACKLOG.md'),items={**one_,'new-a':item('new-a')})
+tidy('merged by hand and broken: stops and says why',lambda r,o,q:r.returncode==1 and "B-77, which doesn't exist" in r.stdout,items={**one_,'B-03':item('B-03',depends_on='B-77')})
+tidy('main moves: tries again',lambda r,o,q:len(o)==1 and q('git log -1 --format=%s main')=='docs: one file per backlog item',hook='[ -e ran ] || { touch ran; exit 1; }')
 
 CN=script('check-name')
 def named(name,ref,changed,want,draft=False,com=[]):

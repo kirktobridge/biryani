@@ -54,8 +54,8 @@ Release looks for.
 
 1. Safe landing, with today's table. Built, see above.
 2. One file per item, with numbers given out when a change lands, dependencies a script checks,
-   and the owner's own order first. `docs/BACKLOG.md` stays, written by a script. Off until a
-   project turns it on.
+   and the owner's own order first. `docs/BACKLOG.md` stays, written by a script. Built, off until
+   a project turns it on. Converting a copy of Scheddy's real backlog and back loses nothing.
 3. Convert Scheddy with one setting: the next run without open work does it, and changes nothing
    unless every item came through. Right after 1 and 2 worked for real.
 4. Compare new ideas by meaning with everything on the newest `main`, faster holds, and a notice

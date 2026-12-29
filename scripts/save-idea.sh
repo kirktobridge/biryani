@@ -39,7 +39,7 @@ files=$({ git diff --name-only --no-renames "$base"; git ls-files --others --exc
 if [[ -z "$files" ]]; then fail 'nothing differs from main.'; fi
 extra=$(not_backlog <<< "$files")
 if [[ -n "$extra" ]]; then
-  fail "only docs/BACKLOG.md and docs/plans/ can be saved this way. Take these out first:"$'\n'"$extra"
+  fail "only the backlog and docs/plans/ can be saved this way. Take these out first:"$'\n'"$extra"
 fi
 
 # Put the change on the newest main, without touching the folder yet.
@@ -58,6 +58,10 @@ taken=$(comm -12 <(comm -13 <(ids "$base") <(ids "$mine")) <(comm -13 <(ids "$ba
 if [[ -n "$taken" ]]; then fail "main already uses ${taken//$'\n'/, }. Take the next free ID, and run this again."; fi
 if ! merged=$(backlog_git merge-tree --write-tree origin/main "$mine"); then
   fail 'main changed the same item or the same lines. Start again from origin/main, make the change there, and run this again.'
+fi
+# One file per item: would it land like this? The numbers are only given out when it does.
+if ! wrong=$(CHAT=yes "$(dirname "${BASH_SOURCE[0]}")/backlog.py" land "$merged" origin/main "$mine" 2>&1 > /dev/null); then
+  fail "$wrong"$'\n'"Sort that out and run this again."
 fi
 if ! wrong=$(git show "$merged:docs/BACKLOG.md" | "$(dirname "${BASH_SOURCE[0]}")/check-backlog.py" -); then
   fail "this isn't the format the loop can read. Fix it and run this again:"$'\n'"$wrong"
@@ -94,3 +98,4 @@ if [[ -z "$url" ]]; then
 fi
 if [[ -z "$url" ]]; then half; fi
 echo "SAVED: $url"
+if git cat-file -e HEAD:docs/backlog/ORDER.md 2> /dev/null; then echo 'New items get their number when this is merged. It shows up in a comment there.'; fi

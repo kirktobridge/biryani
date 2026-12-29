@@ -1,6 +1,6 @@
 ---
 name: backlog
-description: Capture, triage, and groom backlog items in docs/BACKLOG.md. Use when the user shares an idea ("idea:", "add to the backlog"), gives playtest feedback, asks what to do next, or asks to groom/reprioritize the backlog.
+description: Capture, triage, and groom backlog items. Use when the user shares an idea ("idea:", "add to the backlog"), gives playtest feedback, asks what to do next, or asks to groom/reprioritize the backlog.
 ---
 
 # Backlog
@@ -10,6 +10,47 @@ description: Capture, triage, and groom backlog items in docs/BACKLOG.md. Use wh
 their order exactly as they are, and never put a `|` inside a cell. A script checks the
 format before anything is reviewed or saved, and sends it back if it's off. Run the
 project's tests after editing it.
+
+## One file per item
+
+If `docs/backlog/ORDER.md` exists, the project keeps one file per item. Then `docs/BACKLOG.md`
+is written by a script: read it, never change it. Change the files instead, and read
+"row", "cell" and "column" below as the file and the lines of its header.
+
+```markdown
+---
+id: new-calendar-rows
+title: Calendar table: shaded rows and a highlight under the mouse
+status: open
+type: fix
+size: S
+plan: [Plan](plans/calendar-rows.md)
+feedback: ask
+depends_on: B-79, new-table-colors
+needs_you: Which gray? Options: light (recommended); dark
+---
+
+Anything a person should know. Scripts never read this part.
+```
+
+- **A new item is `docs/backlog/new-SOME-WORDS.md`**, with that name as its `id`. Never pick
+  a number. A script gives it one when it lands, and changes the name everywhere. Name a
+  new plan after what it's about: `docs/plans/calendar-rows.md`, without a number.
+- **Leave out what doesn't apply.** Needed: `id`, `title`, `status` and `size`. The only other
+  lines allowed are the ones above, and `finished` and `reason`. No `|` anywhere in it.
+- **`type: fix`** is for something broken. Leave it out otherwise.
+- **`depends_on` is what must be finished first**, because this one can't be built or
+  wouldn't make sense without it. Go through the open items and write down every one. A
+  script then keeps the order right, and nothing notices a dependency you leave out. Say in
+  the text below the header why.
+- **Never delete a file.** Finished: `status: done`. Dropped: `status: dropped`, and why under
+  `reason`. A script fills in the dates.
+- **Before you drop something, look for open items that depend on it.** Ask the user what
+  happens to those. If they aren't here, leave the others alone: a script asks.
+- **The order:** the items in `docs/backlog/ORDER.md` come first, from top to bottom. That is
+  the user's own order, so only change it when they say what should come first. The one
+  exception is something broken that they want fixed soon: put it on top. A script ranks the
+  rest: fixes, then what most others wait for, then small before large.
 
 ## Adding ideas or feedback
 
@@ -56,7 +97,7 @@ unattended run, save it the way that run's instructions say instead.
 
 ## Finishing or dropping an item
 
-Move its row to **Done** with `✅ YYYY-MM-DD`, or `✂️ reason` if dropped.
+With one file per item, set its `status` as described above. Otherwise, move its row to **Done** with `✅ YYYY-MM-DD`, or `✂️ reason` if dropped.
 
 ## Answering "what's next?"
 
