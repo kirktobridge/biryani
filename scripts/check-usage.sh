@@ -3,6 +3,8 @@
 # policy.json. Also restarts a review that was cut off, once there is room.
 set -e
 if [[ "$MODE" == stop ]]; then echo 'mode=stop' >> "$GITHUB_OUTPUT"; exit 0; fi
+# Running the checks again takes no Claude, so it doesn't wait for room.
+if [[ "$MODE" == recheck ]]; then echo 'mode=recheck' >> "$GITHUB_OUTPUT"; exit 0; fi
 "$BIRYANI/scripts/claude-usage.sh" > "$RUNNER_TEMP/usage.env"
 source "$RUNNER_TEMP/usage.env"
 echo "Claude usage before this run: ${five_hour:-?}% of the 5-hour limit, ${week:-?}% of the weekly limit ($status)." | tee -a "$GITHUB_STEP_SUMMARY"

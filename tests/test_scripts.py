@@ -2,6 +2,7 @@
 
   python3 tests/test_scripts.py        all cases
   python3 tests/test_scripts.py -v     also prints an example playtest issue
+  python3 tests/test_scripts.py -k X   only runs the scripts in cases with X in their name
 
 Each case gives a script some GitHub state (the answers a fake `gh` returns) and
 checks what it decided, which GitHub calls it made, and which files it wrote.
@@ -39,7 +40,9 @@ BLOCK='## Open\n\n| B-40 | Colour picker | S | | Which colours? |\n\n## Done\n'
 def me(b,assoc='OWNER',t='User'): return {'user':{'type':t,'login':'x'},'author_association':assoc,'body':b}
 def P(state='clean',labels=()): return [{'number':5,'head':{'ref':'auto/run-1','sha':'s','repo':{'full_name':'o/r'}},'base':{'repo':{'full_name':'o/r'}},'mergeable_state':state,'labels':[{'name':l} for l in labels]}]
 POLICY={'max_usage':70,'back_to_back':True,'projects':{}}
+ONLY=sys.argv[sys.argv.index('-k')+1] if '-k' in sys.argv else ''
 def run(code,name,get=(),env={},refuse=False,want=None):
+    if ONLY not in name: return None
     t=tempfile.mkdtemp(); open(t+'/gh','w').write(FAKE); os.chmod(t+'/gh',0o755)
     os.makedirs(t+'/biryani'); subprocess.run(['cp','-r']+[ROOT+'/'+x for x in ('scripts','policy.json','synced','templates')]+[t+'/biryani'],check=True); json.dump(POLICY,open(t+'/policy.json','w'))
     json.dump({'get':list(get),'refuse':refuse},open(t+'/fix','w')); open(t+'/log','w')
@@ -76,16 +79,22 @@ pick('blocked only -> playtest with question',show,bl=BLOCK,issues=iss('closed',
 pick('broken backlog',lambda r,o,l,t:r.returncode==1,bl='# nope')
 M=script('merge'); E={'PR':'5','SHA':'s','BRANCH':'auto/run-1','AUTO_MERGE':'true'}
 f=lambda *n:[('/files',[{'filename':x} for x in n])]
-merged=lambda r,o,l,t:'/merge' in l and 'assignees' not in l
-handed=lambda r,o,l,t:r.returncode==0 and 'assignees' in l
-res+=[run(M,'merge ok',f('src/a.ts','docs/BACKLOG.md'),E,want=merged),
- run(M,'merge guarded',f('src/a.ts','.github/workflows/x.yml'),E,want=lambda *a:handed(*a) and '/merge' not in a[2]),
- run(M,'merge guarded CLAUDE.md',f('CLAUDE.md'),E,want=lambda *a:handed(*a) and '/merge' not in a[2]),
- run(M,'idea: backlog and plan merge',f('docs/BACKLOG.md','docs/plans/plan-3-x.md'),{**E,'BRANCH':'auto/idea-x'},want=merged),
- run(M,'idea: code is handed over',f('docs/BACKLOG.md','src/a.ts'),{**E,'BRANCH':'auto/idea-x'},want=lambda *a:handed(*a) and '/merge' not in a[2]),
- run(M,'idea: other docs are handed over',f('docs/VISION.md'),{**E,'BRANCH':'auto/idea-x'},want=lambda *a:handed(*a) and '/merge' not in a[2]),
- run(M,'merge refused',f('src/a.ts'),E,refuse=True,want=handed),
- run(M,'merge off',f('src/a.ts'),{**E,'AUTO_MERGE':'false'},want=lambda *a:handed(*a) and '/merge' not in a[2])]
+LAND=lambda *codes:"printf '#!/bin/bash\\nn=$(cat n 2>/dev/null || echo 0); echo $((n+1)) > n; set -- "+' '.join(map(str,codes))+"; shift $n; echo \"$UNTESTED\" >> landed; echo abc; exit $1' > $BIRYANI/scripts/land.sh\necho '{\"checks\":[\"npm test\"]}' > settings.json\n"
+landed=lambda r,o,l,t:r.returncode==0 and o==['sha=abc'] and 'assignees' not in l and 'DELETE' in l and open(t+'/landed').read()=='\n'
+handed=lambda r,o,l,t:r.returncode==0 and 'assignees' in l and 'sha=abc' not in o
+notried=lambda *a:handed(*a) and not os.path.exists(a[3]+'/landed')
+def merges(name,files,want,code=0,**env): res.append(run(LAND(*(code if isinstance(code,tuple) else (code,)))+M,name,f(*files)+[('pulls/5',{'merged':True})],{**E,**env},want=want))
+merges('merge ok',['src/a.ts','docs/BACKLOG.md'],landed)
+merges('merge guarded',['src/a.ts','.github/workflows/x.yml'],notried)
+merges('merge guarded CLAUDE.md',['CLAUDE.md'],notried)
+merges('idea: backlog and plan merge',['docs/BACKLOG.md','docs/plans/plan-3-x.md'],landed,BRANCH='auto/idea-x')
+merges('idea: code is handed over',['docs/BACKLOG.md','src/a.ts'],notried,BRANCH='auto/idea-x')
+merges('idea: other docs are handed over',['docs/VISION.md'],notried,BRANCH='auto/idea-x')
+merges('merge refused',['src/a.ts'],handed,1)
+merges('merge off',['src/a.ts'],notried,AUTO_MERGE='false')
+merges('merge: a clash goes back to Claude, not to you',['src/a.ts'],lambda r,o,l,t:r.returncode==0 and o==[] and 'biryani:send-back s -->' in l and 'assignees' not in l,2)
+merges('merge: main moved, so the next run checks again',['src/a.ts'],lambda r,o,l,t:r.returncode==0 and o==[] and 'biryani:recheck s -->' in l and 'assignees' not in l and open(t+'/landed').read()=='\n',3)
+res.append(run(LAND(3,0)+"echo '{}' > settings.json\n"+M,'merge: main moved, no list of checks: lands like before, and says so',f('a')+[('pulls/5',{'merged':True})],E,want=lambda r,o,l,t:o==['sha=abc'] and '::warning::main has moved' in r.stdout and open(t+'/landed').read()=='\nok\n'))
 V=script('post-review')
 for v,c in(('pass',0),('changes',1)): res.append(run(V,'verdict '+v,[],{**E,'RUN_URL':'u','RESULT':json.dumps({'verdict':v,'summary':'s'})},want=lambda r,o,l,t,c=c:r.returncode==c))
 
@@ -101,6 +110,13 @@ pick('older unfinished fix, now waiting',noclaude,prs=P(),prc=[('old','wip: unfi
 pick('3 runs + 1 save = 4 rounds',lambda r,o,l,t:'labels[]=needs-you' in l,prs=P(),rounds=3,prc=[('s','wip: unfinished fix (run 1)')])
 rv=[{'name':'checks','conclusion':'success'},{'name':'review','conclusion':'failure'},{'name':'verdict','conclusion':'skipped'}]
 pick('review cut off restarts',lambda r,o,l,t:o==['mode=review','run=42'],prs=P(),chk=rv)
+PASSED=[{'name':n,'conclusion':'success'} for n in('checks','review','verdict')]
+MK=lambda what,sha='s',who='github-actions[bot]':{'user':{'login':who,'type':'Bot'},'body':f'x\n<!-- biryani:{what} {sha} -->'}
+pick('passed but main moved: checks again',lambda r,o,l,t:o==['mode=recheck','pr=5','branch=auto/run-1','sha=s'],prs=P(),chk=PASSED,com=[MK('recheck')])
+pick('checked again and failed: fix',lambda r,o,l,t:o[0]=='mode=fix',prs=P(),chk=PASSED,com=[MK('recheck'),MK('send-back')])
+pick('sent back, then something new was pushed: waits',noclaude,prs=P(),chk=PASSED,com=[MK('send-back','old')])
+pick('the same mark from someone else: ignored',noclaude,prs=P(),chk=PASSED,com=[MK('recheck',who='evil')])
+pick('main moved, and a conflict since: fix',lambda r,o,l,t:o[0]=='mode=fix',prs=P('dirty'),chk=PASSED,com=[MK('recheck')])
 pick('review fails 4x -> fix',lambda r,o,l,t:o[0]=='mode=fix',prs=P(),chk=rv,attempt=4)
 
 # Checks that never finished, or never started, must not hold up the loop without a word.
@@ -156,6 +172,7 @@ usage(script('clear-failure'),'clear','allowed',1,1,lambda r,o,l,t:'state=closed
 
 usage(G,'review restart','allowed',1,1,lambda r,o,l,t:o==['mode=stop'] and 'rerun-failed-jobs' in l,MODE='review',REVIEW_RUN='42')
 usage(G.replace('gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$REVIEW_RUN/rerun-failed-jobs" --silent','false'),'restart: nothing failed, so all of it','allowed',1,1,lambda r,o,l,t:o==['mode=stop'] and '/rerun --silent' in l,MODE='review',REVIEW_RUN='42')
+usage(G,'checking again needs no usage','rejected',100,100,lambda r,o,l,t:o==['mode=recheck'],MODE='recheck')
 usage(G,'review waits for usage','allowed',90,1,lambda r,o,l,t:o==['mode=stop'] and 'rerun' not in l,MODE='review',REVIEW_RUN='42')
 SV=script('save-work'); CF=script('confirm')
 def save(name,mode,do,want,opened=0,confirm=None):
@@ -404,7 +421,7 @@ from pathlib import Path
 def sh(c,cwd,**env): return subprocess.run(['bash','-ec',c],cwd=cwd,env={**os.environ,**env},text=True,capture_output=True,check=True).stdout.strip()
 def tell(name,ok,why=''): res.append(bool(ok)); print('ok  ' if ok else 'FAIL',name,'' if ok else why)
 IDENT='git config user.name a; git config user.email a@a;'
-SET={'name':'Scheddy','auto_update':True,'feedback_note':'Say "hi": leave out # private\ndetails.'}
+SET={'checks':['npm test'],'name':'Scheddy','auto_update':True,'feedback_note':'Say "hi": leave out # private\ndetails.'}
 def project(settings=SET,claude='# Mine\n\nKeep this.\n',flows=ROOT+'/compat/v1/scheddy'):
     d=Path(tempfile.mkdtemp()); shutil.copytree(flows,d/'.github/workflows'); (d/'docs').mkdir()
     (d/'.github/biryani.json').write_text(json.dumps(settings)); (d/'docs/BACKLOG.md').write_text(BL)
@@ -459,6 +476,7 @@ for typo in('true',1,None): sync(f'sync: {typo!r} is not on',lambda r,l,log,ch,b
 sync('sync: paused',lambda r,l,log,ch,b:r.returncode==0 and log[0].startswith('base') and l=='',env={'PAUSED':'true'})
 sync('sync: v2 is out: one issue',lambda r,l,log,ch,b:l.count('title=')==1 and '`v2` of Biryani is out' in b and 'stays on `v1`' in b,tags='v1 v1.0 v2 v2.0',ready_=True)
 sync('sync: workflow file is behind',lambda r,l,log,ch,b:l.count('title=')==1 and 'instead of `v1`' in b and 'can be updated' not in b,ready_=True,sub=('build.yml@v1','build.yml@abc123'))
+sync('sync: no list of checks: says so once',lambda r,l,log,ch,b:l.count('title=')==1 and 'has no `checks`' in b,settings={k:v for k,v in SET.items() if k!='checks'},ready_=True)
 sync('sync: main refuses the update: says so',lambda r,l,log,ch,b:r.returncode==0 and log[0].startswith('base') and 'refused the automatic update' in b,hook='exit 1\n')
 sync('sync: a merge landed in between: second try works',lambda r,l,log,ch,b:r.returncode==0 and log[0].startswith('chore: update') and quiet(l),hook='[ -e ran ] || { touch ran; exit 1; }\n')
 import hashlib
@@ -712,24 +730,88 @@ format('the same ID twice',IDEA.replace('B-01','B-17'),'already on line')
 format('a row outside the tables',IDEA+'\n## Later\n\n| B-30 | x |\n','B-30 is outside')
 format('no title',IDEA.replace('Trips',''),'no title')
 
-# ---- merge.sh when GitHub says no: only the backlog may be in the way ----
-def refused_merge(name,mine,main,want,shows=True,hook='',env={},state='open'):
+# ---- land.sh and recheck.sh, in a real repo that stands in for GitHub ----
+def shop(mine,main,hook='',tested='old'):
+    """main and auto/run-1, each with a change. tested: old = combined before main moved, new = after"""
     d=tempfile.mkdtemp()
-    sh(f"git init -q --bare -b main r.git; git -C r.git config uploadpack.allowAnySHA1InWant true; git clone -q r.git w 2>/dev/null; cd w; {IDENT} mkdir -p docs src; echo '{bl(A3)}' > docs/BACKLOG.md; echo 1 > src/a; git add -A; git commit -qm base; git push -q origin HEAD:main; git switch -qc auto/run-1; {mine}; git add -A; git commit -qm mine; git push -q origin HEAD; git switch -q main; {main}; git add -A; git commit -q --allow-empty -m theirs; git push -q origin main",d)
+    sh(f"git init -q --bare -b main r.git; git -C r.git config uploadpack.allowAnySHA1InWant true; git clone -q r.git w 2>/dev/null; cd w; {IDENT} mkdir -p docs/plans src; echo '{bl(A3)}' > docs/BACKLOG.md; echo 1 > src/a; git add -A; git commit -qm base; git push -q origin HEAD:main; git switch -qc auto/run-1; {mine}; git add -A; git commit -qm mine; git push -q origin HEAD",d)
+    pull=lambda:sh("git fetch -q origin; git switch -q --detach origin/main; source "+ROOT+"/scripts/backlog-git.sh; backlog_git merge -q --no-ff -m pull auto/run-1; git push -q origin HEAD:refs/pull/5/merge -f; git rev-parse HEAD",d+'/w').split()[-1]
+    if tested=='old': seen=pull()
+    sh(f"git switch -q main; {main}; git add -A; git commit -q --allow-empty -m theirs; git push -q origin main",d+'/w')
+    if tested=='new': seen=pull()
     if hook: Path(d+'/r.git/hooks/pre-receive').write_text('#!/bin/sh\n'+hook); os.chmod(d+'/r.git/hooks/pre-receive',0o755)
-    q=lambda c:subprocess.run(['bash','-c',c],cwd=d+'/r.git',text=True,capture_output=True).stdout.strip()
-    res.append(run(M,'refused: '+name,[('pulls/5/files',[{'filename':'docs/BACKLOG.md'},{'filename':'src/a'}]),('pulls/5',{'title':'feat: "x" $(y)','merged':shows,'state':state,'draft':False,'head':{'sha':q('git rev-parse auto/run-1')}})],{**E,'SHA':q('git rev-parse auto/run-1'),'PROJECT_URL':d+'/r.git','GH_TOKEN':'t','BY':'x',**env},refuse=True,want=lambda r,o,l,t:want(r,o,l,q)))
-ONE,TWO="sed -i 's/| B-1 | a/| B-1 | a2/' docs/BACKLOG.md; echo 2 > src/a","sed -i 's/| B-2 | b/| B-2 | b2/' docs/BACKLOG.md; echo 3 > src/b"
-def onto(r,o,l,q): return r.returncode==0 and o==['sha='+q('git rev-parse main')] and 'assignees' not in l and 'a2' in q('git show main:docs/BACKLOG.md') and 'b2' in q('git show main:docs/BACKLOG.md') and q('git show main:src/a main:src/b')=='2\n3' and q('git log -1 --format=%s%n%b main').split('\n')[:2]==['Merge pull request #5 from o/auto/run-1','feat: "x" $(y)'] and q('git rev-parse main^2')==q('git rev-parse auto/run-1') and q('git log -1 --format=%s main^1')=='theirs'
-def left(r,o,l,q): return r.returncode==0 and o==[] and 'assignees' in l and 'DELETE' not in l and q('git log -1 --format=%s main')=='theirs'
-refused_merge('neighboring rows: merged by a script',ONE,TWO,lambda *a:onto(*a) and 'DELETE' in a[2])
-refused_merge('you closed it during the review: stays out of main',ONE,TWO,lambda r,o,l,q:r.returncode==0 and 'closed' in r.stderr and 'assignees' in l and 'DELETE' not in l and 'Merge pull request' not in q('git log --format=%s main'),state='closed')
-refused_merge('GitHub is slow to notice: the branch stays',ONE,TWO,lambda *a:onto(*a) and 'DELETE' not in a[2] and "doesn't show it as merged" in a[0].stdout,shows=False)
-refused_merge('code conflicts too: left for the next run',ONE,TWO.replace('src/b','src/a'),left)
-refused_merge('the same item: left for the next run',ONE,"sed -i 's/| B-1 | a/| B-1 | zz/' docs/BACKLOG.md",left)
-refused_merge('no conflict at all: another reason',ONE,'echo 3 > src/b',lambda *a:left(*a) and 'another reason' in a[0].stderr)
-refused_merge('main is protected',ONE,TWO,left,hook='exit 1')
-refused_merge('a merge landed in between: second try',ONE,TWO,onto,hook='[ -e ran ] || { touch ran; exit 1; }')
+    return d,seen if tested else ''
+def git_in(d): return lambda c:subprocess.run(['bash','-c',c],cwd=d+'/r.git',text=True,capture_output=True).stdout.strip()
+def lands(name,mine,main,want,env={},state='open',settings='{"checks":["true"]}',shows=True,hook='',tested='old',code=None,pre=''):
+    d,seen=shop(mine,main,hook,tested); q=git_in(d); head=q('git rev-parse auto/run-1')
+    res.append(run(f"echo '{settings}' > settings.json\n{pre}"+(code or M),'land: '+name,[('pulls/5/files',[{'filename':'src/a'}]),('pulls/5',{'title':'feat: "x" $(y)','merged':shows,'state':state,'draft':False,'head':{'sha':head}})],{**E,'SHA':head,'GITHUB_SHA':seen,'PROJECT_URL':d+'/r.git','GH_TOKEN':'t',**env},want=lambda r,o,l,t:want(r,o,l,q)))
+ONE,TWO="sed -i 's/| B-1 | a/| B-1 | a2/' docs/BACKLOG.md; echo 2 > src/a","sed -i 's/| B-2 | b/| B-2 | b2/' docs/BACKLOG.md"
+def onto(r,o,l,q): return r.returncode==0 and 'sha='+q('git rev-parse main') in o and 'assignees' not in l and 'a2' in q('git show main:docs/BACKLOG.md') and 'b2' in q('git show main:docs/BACKLOG.md') and q('git show main:src/a')=='2' and q('git log -1 --format=%s%n%b main').split('\n')[:2]==['Merge pull request #5 from o/auto/run-1','feat: "x" $(y)'] and q('git rev-parse main^2')==q('git rev-parse auto/run-1') and q('git log -1 --format=%s main^1')=='theirs'
+kept=lambda r,o,l,q:r.returncode==0 and not any(x.startswith('sha=') for x in o) and 'DELETE' not in l and q('git log -1 --format=%s main')=='theirs'
+asks_=lambda *a:kept(*a) and 'biryani:recheck' in a[2] and 'assignees' not in a[2]
+back=lambda *a:kept(*a) and 'biryani:send-back' in a[2] and 'assignees' not in a[2]
+MORE=TWO+'; echo 3 > src/b'
+lands('only the backlog moved, next to it (Scheddy #129): lands at once',ONE,TWO,lambda *a:onto(*a) and 'DELETE' in a[2])
+lands('main did not move',ONE,TWO,onto,tested='new')
+lands('code moved: not without checking again',ONE,MORE,asks_)
+lands('code moved before the checks ran: lands',ONE,'echo 3 > src/b;'+TWO,onto,tested='new')
+lands('not known what was checked: checks again',ONE,TWO,asks_,tested='')
+lands('checked something else: checks again',ONE,TWO,asks_,env={'GITHUB_SHA':'0'*40})
+lands('you closed it during the review: stays out',ONE,TWO,lambda r,o,l,q:r.returncode==0 and 'closed' in r.stderr and 'assignees' in l and 'Merge pull request' not in q('git log --format=%s main'),state='closed')
+lands('GitHub never shows it as merged: closed, so the loop goes on',ONE,TWO,lambda *a:onto(*a) and 'DELETE' not in a[2] and 'pulls/5 -f state=closed' in a[2],shows=False)
+lands('the same code changed: back to Claude',ONE,'echo 9 > src/a',back)
+lands('the same item changed: back to Claude',ONE,"sed -i 's/| B-1 | a/| B-1 | zz/' docs/BACKLOG.md",back)
+lands('the same new ID, far apart (Scheddy B-94): back to Claude',"sed -i 's/^| B-1 /| B-94 | box | |\\n&/' docs/BACKLOG.md","sed -i 's/^| B-3 .*/&\\n| B-94 | shadcn | |/' docs/BACKLOG.md",back)
+lands('main is protected: yours',ONE,TWO,lambda *a:kept(*a) and 'assignees' in a[2],hook='exit 1')
+lands('GitHub refuses once: starts over',ONE,TWO,onto,hook='[ -e ran ] || { touch ran; exit 1; }')
+# Someone lands code while land.sh is about to push. The push must fail, and not go in untested.
+RACE='''[ -e ran ] && exit 0; touch ran; unset GIT_QUARANTINE_PATH GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES
+b=$(echo 5 | git hash-object -w --stdin); GIT_INDEX_FILE=i git read-tree main; GIT_INDEX_FILE=i git update-index --add --cacheinfo 100644,$b,src/c
+git update-ref refs/heads/main $(GIT_AUTHOR_NAME=a GIT_AUTHOR_EMAIL=a GIT_COMMITTER_NAME=a GIT_COMMITTER_EMAIL=a git commit-tree $(GIT_INDEX_FILE=i git write-tree) -p main -m theirs)
+'''
+lands('code lands in the very moment of the push: checks again',ONE,TWO,lambda *a:asks_(*a) and a[3]('git show main:src/c')=='5',hook=RACE)
+
+RC=script('recheck'); SETS=lambda *c:json.dumps({'setup':['echo hi > installed'],'checks':list(c)})
+def again(name,want,*checks,main=MORE,**k):
+    lands('again: '+name,ONE,main,want,settings=SETS(*checks),code='git clone -q $PROJECT_URL work; cd work\n'+RC,**k)
+on=lambda *a:onto(*a) and 'carry_on=yes' in a[1]
+again('both together pass: lands',on,'test "$(cat src/a src/b | paste -sd -)" = 2-3','grep -q a2 docs/BACKLOG.md && grep -q b2 docs/BACKLOG.md','test -e installed')
+again('together they fail: back to Claude, with the reason',lambda *a:back(*a) and 'grep nope src/a' in a[2] and 'why it failed' in a[2] and 'carry_on=yes' in a[1],'true','echo why it failed; grep nope src/a')
+again('a clash since: back to Claude',back,'true',main='echo 9 > src/a')
+again('checks never get the key',on,'test -z "${GH_TOKEN:-}"')
+again('checks that read input do not eat the list',lambda *a:back(*a),'cat','false')
+again('main moves while checking: checks that too',lambda *a:onto(*a) and a[0].stdout.count('::group::')==2 and a[3]('git show main:src/c')=='5','true',hook=RACE)
+again('main keeps moving: waits, nothing lands',lambda r,o,l,q:r.returncode==0 and o==[] and 'keeps moving' in r.stdout and 'Merge pull' not in q('git log --format=%s main') and 'comments' not in l,'true',hook=RACE.replace('[ -e ran ] && exit 0; touch ran;','').replace('echo 5','date +%N'))
+again('no list of checks: fails, never lands',lambda r,o,l,q:r.returncode==1 and 'Merge pull' not in q('git log --format=%s main'))
+again('closed meanwhile: fails, never lands',lambda r,o,l,q:r.returncode==1 and 'Merge pull' not in q('git log --format=%s main'),'true',state='closed')
+SE='$BIRYANI/scripts/settings.sh'
+for n,x,ok in(('a list',['a "b" | c'],1),('nothing',None,1),('text','npm test',0),('an empty command',[' '],0),('two lines',['a\nb'],0)):
+    res.append(run(SE,f'settings: checks is {n}',[('contents/',{'checks':x})],{},want=lambda r,o,l,t,ok=ok:(r.returncode==0)==bool(ok)))
+
+# Four changes land at the same moment, over and over. Each passes by itself, but together
+# they can break the project: there may never be more things than the limit says. Whatever
+# order they land in, no version of main may ever break that, and no backlog row may get lost.
+import random
+def rush(seed):
+    rnd=random.Random(seed); d=tempfile.mkdtemp(); rule='test $(ls src/x* 2>/dev/null | wc -l) -le $(cat src/limit)'
+    rows=' '.join(f'B-{i}:t' for i in range(1,7)); names=[1,2,3,4]
+    make="git init -q --bare -b main r.git; git -C r.git config uploadpack.allowAnySHA1InWant true; git clone -q r.git w 2>/dev/null; cd w; "+IDENT+f" mkdir -p docs src; echo '{bl(rows)}' > docs/BACKLOG.md; echo 2 > src/limit; git add -A; git commit -qm base; git push -q origin HEAD:main; "
+    for i in names:
+        make+=f"git switch -q main; git switch -qc auto/run-{i}; sed -i 's/| B-{i+1} | t/| B-{i+1} | t{i}/' docs/BACKLOG.md; "+(f"touch src/x{i}; " if rnd.random()<.8 else '')+(f"echo {rnd.randint(3,4)} > src/limit; " if rnd.random()<.12 else '')+f"git add -A; git commit -qm c{i}; git push -q origin HEAD; "
+    sh(make,d); q=git_in(d); todo=[]
+    for i in names:
+        w=f'{d}/{i}'; os.mkdir(w); Path(w+'/gh').write_text(FAKE); os.chmod(w+'/gh',0o755); open(w+'/log','w').close(); head=q(f'git rev-parse auto/run-{i}')
+        Path(w+'/settings.json').write_text(json.dumps({'checks':[rule]})); Path(w+'/fix').write_text(json.dumps({'get':[('pulls/',{'title':f'c{i}','merged':True,'state':'open','draft':False,'head':{'sha':head}})]}))
+        e={**os.environ,'PATH':w+':'+os.environ['PATH'],'FIX':w+'/fix','LOG':w+'/log','RUNNER_TEMP':w,'BIRYANI':ROOT,'WAIT':'0','GITHUB_OUTPUT':w+'/out','GITHUB_STEP_SUMMARY':w+'/sum','GITHUB_REPOSITORY':'o/r','GITHUB_REPOSITORY_OWNER':'o','PR':str(i),'SHA':head,'BRANCH':f'auto/run-{i}','PROJECT_URL':d+'/r.git','GH_TOKEN':'t'}
+        todo.append((i,w,subprocess.Popen(['bash','-ec','git clone -q $PROJECT_URL work; cd work; for run in 1 2 3 4; do $BIRYANI/scripts/recheck.sh | tee ../said; grep -q "keeps moving" ../said || break; done'],env=e,cwd=w,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)))
+    logs={i:x.communicate()[0] for i,w,x in todo}
+    on_={i for i in names if q(f'git merge-base --is-ancestor auto/run-{i} main && echo y')}; sent={i for i,w,x in todo if 'send-back' in Path(w+'/log').read_text()}; late=set(names)-on_-sent
+    broken=[c for c in q('git rev-list --first-parent main').split() if subprocess.run(['bash','-c',f'git clone -q r.git c-{c}; cd c-{c}; git checkout -q {c}; {rule}'],cwd=d,capture_output=True).returncode]
+    final=q('git show main:docs/BACKLOG.md'); wrong=[i for i in names if (f'| B-{i+1} | t{i} |' in final)!=(i in on_)]
+    return not broken and not wrong and not late and not on_&sent and on_,(seed,broken,wrong,on_,sent,late,logs)
+if ONLY in 'rush':
+    out=[rush(s) for s in range(6)]; tell('rush: main never breaks, and nothing is lost or left without a word',all(x[0] for x in out),[x[1] for x in out if not x[0]])
+    tell('rush: some landed and some were sent back, so this tested something',sum(len(x[1][3]) for x in out)>6 and sum(len(x[1][4]) for x in out)>2,[x[1][3:6] for x in out])
 
 CN=script('check-name')
 def named(name,ref,changed,want,draft=False,com=[]):
@@ -815,4 +897,4 @@ mapped('hook: commit and push in one go',[],blocks('separate command'),'git add 
 mapped('hook: the same with only docs',[],passes,'git commit -am "x" && '+PUSH,loose=['docs/B.md'])
 mapped('hook: another project',[A],passes,PUSH,behind='git rm -rq docs; git commit -qm gone')
 r=subprocess.run([CHECK,'--hook'],cwd=tempfile.mkdtemp(),text=True,capture_output=True,input='not json'); tell('map: hook never gets in the way when it breaks',r.returncode==0,r.stderr)
-print(f'{sum(map(bool,res))} of {len(res)} cases passed'); sys.exit(not all(res))
+ran=[x for x in res if x is not None]; print(f'{sum(map(bool,ran))} of {len(ran)} cases passed'); sys.exit(not ran or not all(ran))

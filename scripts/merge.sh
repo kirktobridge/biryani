@@ -21,21 +21,24 @@ if [[ -z "$kind" ]]; then hand_over "The loop doesn't know this kind of branch n
 if is_chat_kind "$kind" && [[ -n "$(not_backlog <<< "$files")" ]]; then
   hand_over 'This idea changes more than the backlog, so you decide.'
 fi
-# The sha makes sure what merges is exactly what was reviewed.
-if ! merged=$(gh api -X PUT "$repo/pulls/$PR/merge" -f merge_method=merge -f "sha=$SHA" --jq .sha); then
-  # Neighboring rows in the backlog are no reason to stop.
-  if ! merged=$("$BIRYANI/scripts/merge-over-backlog.sh"); then
-    hand_over 'GitHub refused the merge. If it conflicts with main, the next build run fixes it.'
-  fi
-  # Deleting the branch before GitHub noticed would show it as closed instead of merged.
-  for _ in {1..12}; do
-    if [[ "$(gh api "$repo/pulls/$PR" --jq .merged)" == true ]]; then seen=yes; break; fi
-    sleep "${WAIT:-5}"
-  done
-  if [[ "${seen:-}" != yes ]]; then
-    echo "::warning::#$PR is on main, but GitHub doesn't show it as merged yet, so its branch stays."
-    echo "sha=$merged" >> "$GITHUB_OUTPUT"; exit 0
-  fi
+# land.sh puts it on main only if the checks ran on exactly this combination with main.
+land() { MERGED=$("$BIRYANI/scripts/land.sh"); }
+status=0
+# The merge commit that GitHub made when this run started, which is what the checks ran on.
+export TESTED="${GITHUB_SHA:-}"
+land || status=$?
+if [[ $status == 3 ]] && ! jq -e '(.checks // []) | length > 0' "$RUNNER_TEMP/settings.json" > /dev/null; then
+  echo '::warning::main has moved since the checks. They only run again if .github/biryani.json has a list of "checks", so this lands without.'
+  status=0
+  UNTESTED=ok land || status=$?
 fi
-echo "sha=$merged" >> "$GITHUB_OUTPUT"
-gh api -X DELETE "$repo/git/refs/heads/$BRANCH" --silent || true
+case $status in
+  0) export MERGED; "$BIRYANI/scripts/landed.sh" ;;
+  2) "$BIRYANI/scripts/send-back.sh" 'It passed, but it conflicts with what landed on `main` in the meantime.' ;;
+  3) # The next run does it: see decide.sh and recheck.sh.
+    gh api "$repo/issues/$PR/comments" --silent -f body="Passed. \`main\` has changed since the checks ran, so the next run checks both together before this is merged. That takes no Claude.
+
+<!-- biryani:recheck $SHA -->"
+    echo '::notice::main has moved, so the checks run again on both together.' ;;
+  *) hand_over 'This could not be merged. The log of this step says why.' ;;
+esac

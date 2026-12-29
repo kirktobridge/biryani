@@ -15,6 +15,7 @@ using Claude, it checks how much of your plan is left:
 | Claude's pull request is waiting for checks, or for you | Stops | No |
 | Claude's pull request failed, or conflicts with `main` | A script merges `main` into it, the backlog item by item, then Claude fixes what's left | Yes |
 | Claude's review was cut off | Restarts the review | Yes |
+| Claude's pull request passed, but `main` changed before it could be merged | A script runs the project's checks again on both together, then merges it | No |
 | A playtest is under way | Stops, so the app holds still | No |
 | You ticked Start in the playtest issue | Sorts waiting feedback, then prepares the Q&A | Yes |
 | An item an earlier run didn't finish | Carries on with it | Yes |
@@ -174,10 +175,19 @@ that:
 
 - In a public repo, issues, run logs (with your usage percentages) and screenshots are
   public too.
+- **Nothing the loop merges was tested against an older `main`.** [land.sh](../scripts/land.sh)
+  combines a reviewed pull request with the newest `main`, and only pushes that if it's what the
+  checks ran on. If `main` moves in that very moment, GitHub refuses the push and the script starts
+  over. If more than the backlog differs, the next run does the checks again on both together
+  ([recheck.sh](../scripts/recheck.sh)). If they fail, Claude fixes it like any other pull request.
+  This needs the list of `checks` in `.github/biryani.json`. Without it, such a change lands
+  untested, and you get an issue that says the list is missing.
+- **What you merge yourself on GitHub skips all that.**
 - **Changes to different backlog items don't conflict.** Git sees two changed rows next to each
   other as a conflict. [merge-backlog.py](../scripts/merge-backlog.py) merges the tables by item
   ID instead: when a chat saves something, when an open pull request gets the newest `main`, and
-  when GitHub refuses a merge. Two different changes to the *same* item are still a conflict.
+  when a pull request lands. Two different changes to the *same* item, or the same new ID for two
+  things, are still a conflict, and go back to Claude.
 - **Your feedback can't get lost unnoticed.** Once Claude has sorted it,
   [save-triage.sh](../scripts/save-triage.sh) saves the change, opens the pull request and replies
   on the issue. [confirm.sh](../scripts/confirm.sh) adds the `triaged` label only if that pull

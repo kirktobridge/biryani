@@ -54,6 +54,9 @@ done
     fi
   fi
   if [[ -n "$problems" ]]; then echo "$problems"; fi
+  if ! jq -e '(.checks // []) | length > 0' "$RUNNER_TEMP/settings.json" > /dev/null; then
+    echo "\`.github/biryani.json\` has no \`checks\`: the commands that your project's checks run. Without them, a change lands without being tested again when \`main\` has moved since its checks."
+  fi
   "$BIRYANI/scripts/check-workflows.py" behind "$BIRYANI" "$project/.github/workflows"
   newest=$(sed -nE 's|.*refs/tags/v([0-9]+)$|\1|p' <<< "$tags" | sort -n | tail -1)
   if (( ${newest:-0} > ${major#v} )); then

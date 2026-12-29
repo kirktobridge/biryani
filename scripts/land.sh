@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# The only way a reviewed pull request gets onto main. Combines it with the newest main,
+# the backlog item by item, and pushes that only if it is what the checks ran on.
+# GitHub refuses the push if main moved in the meantime, and then it starts over, so
+# nothing ever lands on a main it wasn't checked against. No Claude.
+#
+#   PR SHA BRANCH   what to land. SHA is exactly what was reviewed
+#   TESTED          the commit the checks ran on: main and the pull request combined
+#   TESTED_FROM     where to get that commit, if not from GitHub
+#   UNTESTED=ok     land it even if main moved: for projects without a list of checks
+#
+# Prints the commit, and exits with:
+#   0  it's on main
+#   1  it may not land, or something failed. Nothing has changed
+#   2  it conflicts with main
+#   3  main has moved, so the checks have to run on the printed commit first. That is the
+#      branch "combined" in $RUNNER_TEMP/merge
+set -euo pipefail
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+source "$here/backlog-git.sh"
+source "$here/branch-names.sh"
+url="${PROJECT_URL:-https://github.com/$GITHUB_REPOSITORY.git}"
+project="$RUNNER_TEMP/merge"
+as=(-c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com'
+  -c core.hooksPath=/dev/null -c core.quotePath=false -c credential.helper=
+  -c credential.helper='!f() { echo username=x-access-token; echo "password=$GH_TOKEN"; }; f')
+backlog_ok() { git show "$1:docs/BACKLOG.md" 2> /dev/null | "$here/check-backlog.py" - >&2; }
+
+for _ in 1 2 3; do
+  # Closing it means no, also while the review was still running.
+  info=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR")
+  if ! jq -e --arg sha "$SHA" '.state == "open" and .draft != true and .head.sha == $sha' <<< "$info" > /dev/null; then
+    echo 'It was closed, turned into a draft or changed since the review.' >&2; exit 1
+  fi
+  title=$(jq -r .title <<< "$info")
+  cd "$RUNNER_TEMP"
+  rm -rf "$project"
+  git "${as[@]}" clone --quiet --no-checkout --branch main "$url" "$project"
+  cd "$project"
+  git "${as[@]}" fetch --quiet origin "$SHA"
+  status=0
+  tree=$(backlog_git merge-tree --write-tree origin/main "$SHA") || status=$?
+  if [[ $status == 1 ]]; then echo 'It conflicts with main.' >&2; exit 2; fi
+  if [[ $status != 0 ]]; then echo 'Git could not combine it with main.' >&2; exit 1; fi
+  # Each side can be fine by itself and the two together not.
+  if ! backlog_ok "$tree" && backlog_ok "$SHA"; then echo 'Together with main, the backlog is broken.' >&2; exit 2; fi
+  commit=$(git "${as[@]}" commit-tree "$tree" -p origin/main -p "$SHA" \
+    -m "Merge pull request #$PR from ${GITHUB_REPOSITORY%%/*}/$BRANCH" -m "$title")
+
+  # What differs from what the checks saw? Only the backlog may: the script above reads
+  # that, and the project's checks have nothing to say about it.
+  if [[ "${UNTESTED:-}" != ok ]]; then
+    moved='(what the checks ran on is not known)'
+    if [[ -n "${TESTED:-}" ]] && git "${as[@]}" fetch --quiet "${TESTED_FROM:-origin}" "$TESTED" &&
+      [[ "$(git rev-parse --quiet --verify "$TESTED^2" || true)" == "$SHA" ]]; then
+      moved=$(git "${as[@]}" diff --name-only --no-renames "$TESTED" "$commit" | not_backlog)
+    fi
+    if [[ -n "$moved" ]]; then
+      echo "main has moved since the checks: $(head -5 <<< "$moved" | paste -sd ' ')" >&2
+      git update-ref refs/heads/combined "$commit"
+      echo "$commit"; exit 3
+    fi
+  fi
+  if git "${as[@]}" push --quiet "$url" "$commit:refs/heads/main" >&2; then echo "$commit"; exit 0; fi
+done
+echo 'GitHub refused the push to main.' >&2
+exit 1
