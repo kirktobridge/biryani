@@ -4,7 +4,7 @@
 set -e
 "$BIRYANI/scripts/needs-you.sh" "$PR" "It's finished, but $(cat "$RUNNER_TEMP/why.txt")
 
-To merge it after all, take the item off hold in a chat first, and then remove the label.
+To merge it after all, take the item off hold in a chat first (or close the pull request that holds it), and then remove the label.
 
 <!-- biryani:recheck $SHA -->"
 echo "::notice::On hold, so #$PR waits for you."

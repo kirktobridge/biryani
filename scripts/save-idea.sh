@@ -2,11 +2,12 @@
 # Saves a chat's change to the backlog: names the branch, pushes it and opens the pull
 # request, so that no chat has to pick a name. Run it inside the project's folder:
 #
-#   save-idea.sh [--draft] TOPIC COMMIT_MESSAGE_FILE PULL_REQUEST_TEXT_FILE
+#   save-idea.sh [--draft] [--seen COMMIT] TOPIC COMMIT_MESSAGE_FILE PULL_REQUEST_TEXT_FILE
 #
 # TOPIC is a few plain words with dashes, such as calendar-rows. The first line of the
 # commit message is also the pull request's title. --draft holds the change back: the
-# loop leaves it alone until the owner marks the pull request as ready.
+# loop leaves it alone until the owner marks the pull request as ready. --seen says that the
+# new items were compared with everything on main up to that commit. It tells you when to.
 # It takes everything that differs from main, committed or not, and puts it on the
 # newest main. Running it again after a failure is safe.
 set -euo pipefail
@@ -14,9 +15,15 @@ source "$(dirname "${BASH_SOURCE[0]}")/branch-names.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/backlog-git.sh"
 fail() { printf 'NOT SAVED: %s\n' "$1" >&2; exit 1; }
 
-draft=false
-if [[ "${1:-}" == --draft ]]; then draft=true; shift; fi
-if [[ $# != 3 ]]; then fail 'usage: save-idea.sh [--draft] TOPIC COMMIT_MESSAGE_FILE PULL_REQUEST_TEXT_FILE'; fi
+draft=false seen=
+while [[ "${1:-}" == --* ]]; do
+  case $1 in
+    --draft) draft=true; shift ;;
+    --seen) seen=${2:-}; shift $(( $# > 1 ? 2 : 1 )) ;;
+    *) fail "there is no option $1." ;;
+  esac
+done
+if [[ $# != 3 ]]; then fail 'usage: save-idea.sh [--draft] [--seen COMMIT] TOPIC COMMIT_MESSAGE_FILE PULL_REQUEST_TEXT_FILE'; fi
 topic=$1
 if [[ ! "$topic" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ || ${#topic} -gt 40 ]]; then
   fail "\"$topic\" can't be a topic. Use at most 40 lowercase letters, digits and dashes, such as calendar-rows."
@@ -62,6 +69,12 @@ fi
 # One file per item: would it land like this? The numbers are only given out when it does.
 if ! wrong=$(CHAT=yes "$(dirname "${BASH_SOURCE[0]}")/backlog.py" land "$merged" origin/main "$mine" 2>&1 > /dev/null); then
   fail "$wrong"$'\n'"Sort that out and run this again."
+fi
+# Did someone else just save the same idea? Only the chat can tell.
+if ! seen=$(git rev-parse --quiet --verify "${seen:-$base}^{commit}") || ! git merge-base --is-ancestor "$seen" origin/main; then seen=$base; fi
+news=$("$(dirname "${BASH_SOURCE[0]}")/backlog.py" news "$seen" origin/main "$mine")
+if [[ -n "$news" ]]; then
+  fail "other items landed on main while you were talking. Compare them with yours by meaning:"$'\n\n'"$news"$'\n\n'"If one is the same idea, or changes yours, sort that out with the user first. If not, run this again with this in front: --seen $(git rev-parse --short=12 origin/main)"
 fi
 if ! wrong=$(git show "$merged:docs/BACKLOG.md" | "$(dirname "${BASH_SOURCE[0]}")/check-backlog.py" -); then
   fail "this isn't the format the loop can read. Fix it and run this again:"$'\n'"$wrong"

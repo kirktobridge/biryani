@@ -28,7 +28,8 @@ in. Then, before any other question:
 - **Look for work this would undo.** The loop keeps building while you talk. If an open item
   or an open pull request would be replaced or redone by the idea, say so right away, before
   your first question, and offer to put it on hold. On hold means "On hold: may be replaced
-  by ..." in its **Needs you** cell, without a question mark, saved at once as step 5 says.
+  by ..." in its **Needs you** cell, without a question mark, saved at once as step 5 says. It counts as soon as the script prints
+  `SAVED:`: from then on, nothing that finishes that item is merged.
   Take it off hold, or drop the item, when you write the idea down.
 - **Facts are your job.** Never ask what you could look up in the code, the docs or on
   the web.
@@ -126,6 +127,9 @@ for made-up ones that show the same thing.
    and starts building. **Never pick a branch name, open the pull request, merge it or push
    to `main` yourself.** If the user wants to hold it back for now, put `--draft` first: the
    loop leaves it alone until they mark the pull request as ready.
+   If other items landed while you talked, it shows them and saves nothing yet. Compare them
+   with the new ones by meaning. If one is the same idea, or changes what the user said yes to,
+   talk that through first. If not, run it again with the `--seen` it gives you.
 4. It's saved once the script prints `SAVED:` and a link. Give the user that link. If it says
    what to change, change it and run it again. If it still can't save, tell the user plainly
    that the idea exists only in this chat, and what the script said.
