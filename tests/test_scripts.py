@@ -204,9 +204,29 @@ qs('new question is asked',T%'',T%'Which limit? You may lose days. Options: At N
 qs('old question not repeated',T%'Which limit?',T%'Which limit?',lambda r,o,l,t:r.returncode==0 and 'title=' not in l)
 qs('waiting note is not a question',T%'',T%'Waiting for feedback on B-41',lambda r,o,l,t:r.returncode==0 and 'title=' not in l)
 qs('question without options',T%'',T%'Who is it for?',lambda r,o,l,t:r.returncode==0 and '- [ ]' not in open(t+'/questions.md').read())
+# Sorting feedback only counts when a script saw it happen, whatever Claude says.
 TR=script('confirm').replace('gh pr list','fakepr')
-for n,u,w in(('praise only: carries on','',True),('triage with a PR: waits for it','http://x/1',False)):
-    res.append(run("fakepr() { echo '"+u+"'; }\n"+TR,n,[('/comments',[{'id':1,'user':{'login':'claude[bot]'}}])],{'MODE':'triage','ISSUE':'8','BRANCH':'b','PR':'','OLD_SHA':'','FIX_RESULT':'','START':''},want=lambda r,o,l,t,w=w:r.returncode==0 and ('carry_on=yes' in o)==w and 'state=closed' in l and 'triaged' in l))
+SORTED=[{'id':2,'user':{'type':'Bot','login':'claude[bot]'},'body':'- all good\n\n<!-- biryani:sorted 77 -->'}]
+CLAIMS=[{'id':1,'user':{'type':'Bot','login':'claude[bot]'},'body':'Recorded in the plan. Note: the push needs approval, so there is no pull request yet.'}]
+def triaged(name,url,com,do,want):
+    seed="git init -q -b main; git config user.name a; git config user.email a@a; mkdir docs; echo 1 > docs/BACKLOG.md; echo 1 > code; git add docs code; git commit -qm x; export START=$(git rev-parse HEAD)\n"
+    res.append(run(seed+do+"\nfakepr() { echo '"+url+"'; }\n"+TR,name,[('/comments',com)],{'MODE':'triage','ISSUE':'8','BRANCH':'b','PR':'','OLD_SHA':'','FIX_RESULT':''},want=want))
+def counts(carry,reply=False): return lambda r,o,l,t:r.returncode==0 and ('carry_on=yes' in o)==carry and 'state=closed' in l and 'labels[]=triaged' in l and ('body=Your feedback is sorted' in l)==reply
+def again(r,o,l,t): return r.returncode==1 and 'will be sorted again' in r.stdout and 'triaged' not in l and 'state=closed' not in l and o==[]
+CHANGE='echo 2 > docs/BACKLOG.md; '
+triaged('triage: praise only, carries on','',SORTED,'true',counts(True))
+triaged('triage: a pull request, waits for it','http://x/1',SORTED,CHANGE+'git commit -qam y',counts(False))
+triaged('triage: a pull request without a reply gets one','http://x/1',[],CHANGE+'git commit -qam y',counts(False,True))
+triaged("triage: Claude says so, but nothing was pushed (Scheddy #109)",'',CLAIMS,CHANGE+'git commit -qam y',again)
+triaged('triage: Claude says so, and changed nothing','',CLAIMS,'true',again)
+triaged('triage: no word at all','',[],'true',again)
+triaged('triage: marked, but the change is still here','',SORTED,CHANGE+'git commit -qam y',again)
+triaged('triage: marked, but not committed','',SORTED,CHANGE,again)
+triaged('triage: marked, but a new plan is left','',SORTED,'echo p > docs/plan.md',again)
+triaged('triage: changes outside docs/ are no reason to repeat it','',SORTED,'echo 2 > code',counts(True))
+triaged("triage: an earlier run's mark doesn't count",'',[{**SORTED[0],'body':'<!-- biryani:sorted 76 -->'}],'true',again)
+triaged("triage: someone else's mark doesn't count",'',[{**SORTED[0],'user':{'type':'User','login':'x'}}],'true',again)
+triaged('triage: says which command was refused','',CLAIMS,"""echo '[{"type":"result","permission_denials":[{"tool_name":"Bash","tool_input":{"command":"cd x &&\\n git push"}},{"tool_name":"Edit","tool_input":{}}]}]' > claude-execution-output.json""",lambda r,o,l,t:again(r,o,l,t) and r.stdout.count('Refused:')==1 and 'Refused: cd x && git push' in r.stdout)
 # policy.json: the central limits.
 def policy(name,p,want,repo='o/r'):
     global POLICY
@@ -555,6 +575,28 @@ idea('idea: again finds the pull request',ROW+AGAIN+': > $LOG',lambda r,l,q:r.re
 idea('idea: again after no pull request',ROW+AGAIN,saved)
 idea('idea: topic used for something else',ROW+AGAIN+"git switch -q claude/given; sed -i 's/Trips/Trips!/' docs/BACKLOG.md",lambda r,l,q:r.returncode==1 and 'already exists with something else' in r.stderr)
 idea('idea: no pull request is not saved',ROW+'printf "#!/bin/sh\\nexit 1\\n" > ${FIX%fix}gh',lambda r,l,q:r.returncode==1 and 'HALF SAVED' in r.stderr and 'SAVED: http' not in r.stdout and there(q)!='')
+
+# ---- save-triage.sh: Claude runs it once, after sorting feedback ----
+def triage(name,do,want,prs=[],post='',branch='auto/triage-8-77'):
+    d=tempfile.mkdtemp()
+    sh(f"git init -q --bare -b main r.git; git clone -q r.git w 2>/dev/null; cd w; {IDENT} mkdir -p docs/plans src .feedback; echo .feedback/ >> .git/info/exclude; echo '{IDEA}' > docs/BACKLOG.md; echo 1 > src/a; git add -A; git commit -qm base; git push -q origin HEAD:main; git switch -qc {branch}; echo '- Done' > .feedback/reply.md; printf '# docs: sort it\\n\\nThe text.\\n' > .feedback/pull-request.md",d)
+    q=lambda c:subprocess.run(['bash','-c',c],cwd=d+'/w',text=True,capture_output=True).stdout.strip()
+    res.append(run(f'cd {d}/w; git config user.name a; git config user.email a@a\n{do}\n$BIRYANI/scripts/save-triage.sh{post}',name,[('pulls?state=all',prs),('/comments',[])],want=lambda r,o,l,t:want(r,l,q)))
+said=lambda l:'issues/8/comments' in l
+def kept(r,l,q): return r.returncode==0 and 'SAVED: https://github.com/o/r/pull/99' in r.stdout and there(q)=='refs/heads/auto/triage-8-77' and 'B-18' in q('git show origin/auto/triage-8-77:docs/BACKLOG.md') and 'title=docs: sort it' in l and said(l) and q('cat .feedback/comment.md').split('\n')==['- Done','','','Saved in https://github.com/o/r/pull/99.','','<!-- biryani:sorted 77 -->'] and q('cat .feedback/pull-request-text.md')=='The text.'
+def unsaved(word): return lambda r,l,q:r.returncode==1 and word in r.stderr and 'SAVED:' not in r.stdout and not said(l) and there(q)=='' and 'title=' not in l
+triage('sorted: saves, opens and replies',ROW,kept)
+triage('sorted: with a new plan',ROW+'echo p > docs/plans/plan-2-x.md',lambda r,l,q:kept(r,l,q) and q('git show --name-only --format= HEAD').split()==['docs/BACKLOG.md','docs/plans/plan-2-x.md'])
+triage('sorted: already committed by Claude',ROW+'git commit -qam x',lambda r,l,q:kept(r,l,q) and q('git log --format=%s -1')=='x')
+triage('sorted: from a folder inside the project',ROW+'cd src',kept)
+triage('sorted: nothing had to change','rm .feedback/pull-request.md',lambda r,l,q:r.returncode==0 and 'SAVED: nothing had to change' in r.stdout and said(l) and there(q)=='' and 'title=' not in l and q('cat .feedback/comment.md').endswith('Nothing in the backlog had to change.\n\n<!-- biryani:sorted 77 -->'))
+triage('sorted: a touched lock file stays out',ROW+'echo 2 > src/a; git add src/a',lambda r,l,q:kept(r,l,q) and q('git show --name-only --format= HEAD')=='docs/BACKLOG.md')
+triage('sorted: committed code is refused',ROW+'echo 2 > src/a; git commit -qam x',unsaved('src/a'))
+triage('sorted: no reply yet',ROW+'rm .feedback/reply.md',unsaved('reply.md'))
+triage('sorted: no pull request text yet',ROW+'rm .feedback/pull-request.md',unsaved('pull-request.md'))
+triage('sorted: only on its own branch',ROW,unsaved('only works on the branch'),branch='auto/run-77')
+triage('sorted: a refused push is not saved',ROW+'git remote set-url origin /nowhere',lambda r,l,q:r.returncode==1 and 'refused the push' in r.stderr and not said(l) and 'title=' not in l)
+triage('sorted: again finds the pull request',ROW+'$BIRYANI/scripts/save-triage.sh > /dev/null; : > $LOG',lambda r,l,q:r.returncode==0 and 'SAVED: https://x/1' in r.stdout and 'title=' not in l and said(l),prs=[{'html_url':'https://x/1'}])
 
 CN=script('check-name')
 def named(name,ref,changed,want,draft=False,com=[]):
