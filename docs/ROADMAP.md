@@ -36,6 +36,8 @@ as often as `every` in `policy.json` says.
   Tested with a real git repo that stands in for GitHub, four changes at a time
 - Chats looking for earlier answers, for open work that an idea would undo, and for what the loop
   isn't allowed to do
+- Checking the screens with a script of Biryani's, several at a time and with a fixed date. Tried with
+  Scheddy's 104 views on 2026-12-29, outside GitHub: 25 seconds, and the same pictures as one by one
 - Going back with the Release button, and Release refusing a version that doesn't fit
 - The one issue when a project is behind
 - Claude being started on a pull request that has no stamp for [the map](map). The hook that
@@ -65,6 +67,17 @@ Release looks for.
 His choices: a chat refuses to drop what another item needs, and with nobody there the other item
 gets a question. His order comes first, then bugs, then what unblocks the most, then small before
 large. What looks like a duplicate is saved on hold with a question, never merged or dropped.
+
+**Better use of screenshots**, OK'd by the owner on 2026-12-29. He wants to catch more before he sees
+it, then less usage, then speed:
+
+1. Biryani checks the screens. Built, see above.
+2. The reviewer gets only new and changed pictures, lookalikes grouped, before and after, at most 20.
+   In Scheddy's last eight versions about 50 pictures changed each time, and about 20 after grouping.
+3. `review_criteria` per project: what the owner notices, such as sizes, contrast and stray boxes. What
+   looks off at first glance goes back, with the picture, what's wrong and what good looks like.
+4. Before release, replay what he found himself (a huge button, uneven panels, a stray box) and see
+   whether the new review catches it.
 
 After that:
 
@@ -121,6 +134,8 @@ Parked: a [private live view](BRAIN.md), and a daily check-in that books feedbac
   longest, and restarting a pull request's checks tests the old version again, so neither would do.
 - **The backlog becomes one file per item.** Merging one table by item can't see that two items
   belong together, or hand out numbers. This replaces the earlier choice to keep one table.
+- **A fresh Claude fixes what a review sends back, not the one that built it.** It fixed all 13 in one
+  round so far. Keeping the builder's whole conversation would put it in public and cost more to reread.
 - **The loop never edits workflow files.** That would take a stronger key. It opens one
   issue instead.
 - **Claude judges whether the map is still right, scripts only ask.** Checks on what it says
