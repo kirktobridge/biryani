@@ -7,7 +7,8 @@ network and no Claude, so that setting up a new project can use it too.
   sync-files.py --version                          prints this version, such as v1
 
 Prints {"changed": [files], "problems": [sentences]}. What Biryani owns is in synced/:
-the issue types, and one marked section in CLAUDE.md. Nothing else is ever touched.
+the issue types, one marked section in CLAUDE.md, and the script that checks the project's
+screens, if "screens" in .github/biryani.json is set. Nothing else is ever touched.
 """
 import argparse
 import json
@@ -18,6 +19,7 @@ from urllib.parse import quote
 
 HERE = Path(__file__).resolve().parent.parent
 SYNCED = HERE / "synced"
+SCREENS = ".github/biryani/screens.cjs"  # only for projects that use it
 START = re.compile(r"^<!-- biryani:start\b.*-->[ \t]*$", re.M)
 END = re.compile(r"^<!-- biryani:end -->[ \t]*$", re.M)
 
@@ -84,6 +86,8 @@ def main():
     changed, problems = [], []
     for source in sorted(p for p in SYNCED.rglob("*") if p.is_file()):
         path = source.relative_to(SYNCED).as_posix()
+        if path == SCREENS and not settings.get("screens"):
+            continue
         target = args.folder / path
         wanted = fill_in(source.read_text("utf-8"), values)
         now, line_end = read(target)

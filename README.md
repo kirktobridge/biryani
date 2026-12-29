@@ -81,6 +81,7 @@ What goes in `.github/biryani.json`:
 | `commands` | Commands Claude may run by itself. Include your tests and, if you can, one that drives the app in a headless browser: the more it can check, the less is left for you |
 | `checks` | The commands that the `checks` job in `pr.yml` runs, after `setup`. If `main` changes before a pull request is merged, Biryani runs them again on both together. Keep the two the same |
 | `backlog` | `"files"` keeps one file per item in `docs/backlog/`, and a script writes `docs/BACKLOG.md` from them. The next run without open work converts it. Leave it out for one table, and take it out to go back |
+| `screens` | The file that lists the views to check in a browser. Biryani then keeps [the script that checks them](docs/HOW-IT-WORKS.md#checking-the-screens) in your project. Leave it out if you don't use that |
 | `always_block` | Changes the reviewer must never let through |
 | `site` | Address of the live app, for UAT and playtest issues |
 | `live_workflow` | Workflow file that publishes the app, started after each merge |

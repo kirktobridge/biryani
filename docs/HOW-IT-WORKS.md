@@ -116,6 +116,7 @@ Each project then updates itself at the start of its next run, with a plain scri
 |---|---|
 | Workflows, scripts and Claude's instructions | Always come from `v1` |
 | The issue types, and Biryani's part of CLAUDE.md | Written to the project's `main` in one commit, if they differ and `auto_update` is on |
+| The script that checks the screens | The same, if the project has `screens` in `.github/biryani.json` |
 | The project's workflow files | Never changed for you: the loop isn't allowed to |
 | Backlog, settings, tests, the rest of CLAUDE.md | Never touched |
 
@@ -192,6 +193,23 @@ What no script can see: a dependency that nobody wrote down, and the same idea i
 
 **To go back to an older version of Biryani**, take the setting out first and wait for one run, so
 that the page is a plain table again. Then press Release.
+
+## Checking the screens
+
+Off, unless a project names its list of views under `screens` in `.github/biryani.json`. Then
+[a script](../synced/.github/biryani/screens.cjs) opens every view in a headless browser, checks it,
+and saves a picture for the reviewer. No Claude.
+
+| Whose | What |
+|---|---|
+| **Biryani's** | Starting and stopping the app, opening several views at once, waiting until a page is ready, and what counts everywhere: the texts a view must show, no errors, not blank |
+| **The project's** | The list of views with their sizes and themes, how to get to one, and checks of its own, such as how many columns there are |
+
+- **The date the app sees is fixed**, in the list of views. Otherwise the pictures change every day,
+  and a check can start failing by itself.
+- One view that breaks doesn't stop the others, so one run shows everything that's wrong.
+- The loop can add views, but can't change the script: it's in `.github/`.
+- The project's `checks` job has to run it and upload `screenshots/` as an artifact with that name.
 
 ## Good to know
 

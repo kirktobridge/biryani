@@ -453,6 +453,55 @@ tell('sync files: Windows line ends stay',b.startswith(b'# Mine\r\n\r\nKeep.\r\n
 d=project({},claude=None); r,o=syncf(d); tell('sync files: no CLAUDE.md, no name, no note',o['changed']==OWNED and (d/'CLAUDE.md').read_text().startswith('<!-- biryani:start') and 'builds r\n' in (d/'CLAUDE.md').read_text())
 r,o=syncf(project({'name':'x --> y {{z}}'})); tell('sync files: odd name refused',r.returncode==1 and '"name"' in r.stderr)
 
+SCREENS='.github/biryani/screens.cjs'
+r,o=syncf(d:=project({**SET,'screens':'views.cjs'})); tell('sync files: the screens script, only if the project uses it',o['changed']==sorted([*OWNED,SCREENS]) and (d/SCREENS).read_text()==open(f'{ROOT}/synced/{SCREENS}').read(),o)
+
+# ---- screens.cjs, with a stand-in for the browser ----
+import socket
+BROWSER="""exports.chromium={launch:async()=>({close:async()=>{},newContext:async(c)=>{const p={c,url:'',wait:0}
+const page={state:p,on(k,f){p[k]=f},setDefaultTimeout(){},clock:{setFixedTime:async(d)=>{p.now=d.toISOString()}},goto:async(u)=>{p.url=u},evaluate:async()=>{},
+getByText:(t)=>({filter:()=>({count:async()=>+(t==='Hello')})}),locator:()=>({innerText:async()=>p.url.includes('blank')?' ':'Hello'}),
+screenshot:async({path,fullPage})=>require('fs').writeFileSync(path,JSON.stringify({now:p.now,url:p.url,fullPage,...c}))}
+return {newPage:async()=>page,close:async()=>{}}}})}"""
+def screens(name,views,ok,more='',env={},settings={'screens':'views.cjs'},busy=False):
+    if ONLY not in 'screens: '+name: return
+    d=Path(tempfile.mkdtemp()); (d/'.github').mkdir(); shutil.copytree(f'{ROOT}/synced/.github/biryani',d/'.github/biryani')
+    (d/'.github/biryani.json').write_text(json.dumps(settings)); (d/'mods/playwright').mkdir(parents=True); (d/'mods/playwright/index.js').write_text(BROWSER)
+    with socket.socket() as s: s.bind(('127.0.0.1',0)); port=s.getsockname()[1]
+    (d/'app.cjs').write_text(f"require('http').createServer((q,a)=>a.end('app')).listen({port},'127.0.0.1')"); url=f'http://127.0.0.1:{port}/'
+    (d/'views.cjs').write_text("module.exports={serve:'node app.cjs',url:'%s',now:'2027-01-05T10:00:00Z',%s views:%s}"%(url,more,views)); (d/'screenshots').mkdir(); (d/'screenshots/old.png').write_text('')
+    other=subprocess.Popen(['node','app.cjs'],cwd=d) if busy else None
+    try:
+        if busy:
+            for _ in range(100):
+                try: socket.create_connection(('127.0.0.1',port),1).close(); break
+                except OSError: time.sleep(.05)
+        r=subprocess.run(['node',SCREENS],cwd=d,env={**os.environ,'NODE_PATH':str(d/'mods'),**env},text=True,capture_output=True,timeout=60)
+    finally:
+        if other: other.kill(); other.wait()
+    try: socket.create_connection(('127.0.0.1',port),1).close(); left=True
+    except OSError: left=False
+    pics={p.name:p.read_text() for p in (d/'screenshots').iterdir()}
+    tell('screens: '+name,ok(r,pics) and not left,(r,pics,'still running' if left else ''))
+import time
+def V(name,x=''): return "{name:'%s',width:9,height:8,%s}"%(name,x)
+pic=lambda p,n:json.loads(p[n+'.png'])
+screens('every view gets a picture, old ones go',f"[{V('a',"path:'?demo=1',expect:['Hello'],full:true")},{V('b',"now:'2026-12-31T00:00:00Z',context:{isMobile:true}")}]",
+    lambda r,p:r.returncode==0 and set(p)=={'a.png','b.png'} and pic(p,'a')['now']=='2027-01-05T10:00:00.000Z' and pic(p,'a')['url'].endswith('/?demo=1') and pic(p,'a')['fullPage'] is True and pic(p,'b')['now'].startswith('2026-12-31') and pic(p,'b')['isMobile'])
+screens('missing text fails, and the rest is still checked',f"[{V('a',"expect:['Bye']")},{V('b')}]",lambda r,p:r.returncode==1 and 'a: "Bye" is not on screen' in r.stderr and len(p)==2)
+screens('a blank page fails',f"[{V('a',"path:'blank'")}]",lambda r,p:r.returncode==1 and 'a: the page is blank' in r.stderr)
+screens('an error on the page fails',f"[{V('a')}]",lambda r,p:r.returncode==1 and 'a: oops' in r.stderr,more="act:async(page)=>page.state.pageerror(new Error('oops')),")
+screens('one broken view hides nothing, and has a picture',f"[{V('a')},{V('b')},{V('c',"expect:['Bye']")}]",lambda r,p:r.returncode==1 and 'a: broken' in r.stderr and 'c: "Bye"' in r.stderr and len(p)==3,more="act:async(page,v)=>{if(v.name==='a')throw new Error('broken')},")
+screens('the project\'s own check fails',f"[{V('a')}]",lambda r,p:r.returncode==1 and 'a: too wide' in r.stderr,more="act:async(page,v,{fail})=>fail('too wide'),")
+screens('the project opens the view itself',f"[{V('a')}]",lambda r,p:r.returncode==0 and pic(p,'a')['url'].endswith('/mine'),more="open:async(page,v,{url})=>page.goto(url+'mine'),")
+screens('ONLY picks views by name',f"[{V('home')},{V('settings')}]",lambda r,p:r.returncode==0 and set(p)=={'settings.png'},env={'ONLY':'sett'})
+screens('ONLY that fits nothing fails',f"[{V('home')}]",lambda r,p:r.returncode==1 and 'no views' in r.stderr,env={'ONLY':'x'})
+screens('two views with one name are refused',f"[{V('a')},{V('a')}]",lambda r,p:r.returncode==1 and 'two views are called a' in r.stderr)
+screens('a name that is a path is refused',f"[{V('../a')}]",lambda r,p:r.returncode==1 and 'may only use' in r.stderr)
+screens('an old app that still runs is not checked by mistake',f"[{V('a')}]",lambda r,p:r.returncode==1 and 'already runs' in r.stderr,busy=True)
+screens('an app that does not start: says why',f"[{V('a')}]",lambda r,p:r.returncode==1 and 'did not start' in r.stderr and 'no such app' in r.stderr,more="serve:'echo no such app; exit 1',")
+screens('no list of views: says so',f"[{V('a')}]",lambda r,p:r.returncode==1 and '"screens"' in r.stderr,settings={})
+
 # sync.sh against a real repo that stands in for the project on GitHub.
 MARK='<!-- biryani:behind '
 def sync(name,want,settings=SET,tags='v1 v1.0',env={},issues=[],ready_=False,hook=None,sub=None):
