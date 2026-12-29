@@ -23,7 +23,19 @@ if is_chat_kind "$kind" && [[ -n "$(not_backlog <<< "$files")" ]]; then
 fi
 # The sha makes sure what merges is exactly what was reviewed.
 if ! merged=$(gh api -X PUT "$repo/pulls/$PR/merge" -f merge_method=merge -f "sha=$SHA" --jq .sha); then
-  hand_over 'GitHub refused the merge. If it conflicts with main, the next build run fixes it.'
+  # Neighboring rows in the backlog are no reason to stop.
+  if ! merged=$("$BIRYANI/scripts/merge-over-backlog.sh"); then
+    hand_over 'GitHub refused the merge. If it conflicts with main, the next build run fixes it.'
+  fi
+  # Deleting the branch before GitHub noticed would show it as closed instead of merged.
+  for _ in {1..12}; do
+    if [[ "$(gh api "$repo/pulls/$PR" --jq .merged)" == true ]]; then seen=yes; break; fi
+    sleep "${WAIT:-5}"
+  done
+  if [[ "${seen:-}" != yes ]]; then
+    echo "::warning::#$PR is on main, but GitHub doesn't show it as merged yet, so its branch stays."
+    echo "sha=$merged" >> "$GITHUB_OUTPUT"; exit 0
+  fi
 fi
 echo "sha=$merged" >> "$GITHUB_OUTPUT"
 gh api -X DELETE "$repo/git/refs/heads/$BRANCH" --silent || true

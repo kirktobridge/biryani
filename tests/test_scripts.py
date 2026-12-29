@@ -43,7 +43,7 @@ def run(code,name,get=(),env={},refuse=False,want=None):
     t=tempfile.mkdtemp(); open(t+'/gh','w').write(FAKE); os.chmod(t+'/gh',0o755)
     os.makedirs(t+'/biryani'); subprocess.run(['cp','-r']+[ROOT+'/'+x for x in ('scripts','policy.json','synced','templates')]+[t+'/biryani'],check=True); json.dump(POLICY,open(t+'/policy.json','w'))
     json.dump({'get':list(get),'refuse':refuse},open(t+'/fix','w')); open(t+'/log','w')
-    e={**os.environ,'PATH':t+':'+os.environ['PATH'],'FIX':t+'/fix','LOG':t+'/log','RUNNER_TEMP':t,'BIRYANI':t+'/biryani','REVIEW_WORKFLOW':'pr.yml','BUILD_WORKFLOW':'build-next.yml','PAUSED':'false','SITE':'https://o.github.io/r/','NOTE':'Keep it public-safe.','SHARED_REPO':'x/y','POLICY_URL':'file://'+t+'/policy.json','GITHUB_OUTPUT':t+'/out','GITHUB_STEP_SUMMARY':t+'/sum','GITHUB_REPOSITORY':'o/r','GITHUB_REPOSITORY_OWNER':'o','GITHUB_RUN_ID':'77','GITHUB_EVENT_NAME':'schedule','BY_HAND':'false','MAX_ROUNDS':'4','MINUTES':'50','MAX_SHIFTS':'6','ITEM':'',**env}
+    e={**os.environ,'PATH':t+':'+os.environ['PATH'],'FIX':t+'/fix','LOG':t+'/log','RUNNER_TEMP':t,'BIRYANI':t+'/biryani','REVIEW_WORKFLOW':'pr.yml','BUILD_WORKFLOW':'build-next.yml','PAUSED':'false','SITE':'https://o.github.io/r/','NOTE':'Keep it public-safe.','SHARED_REPO':'x/y','PROJECT_URL':'/nowhere','WAIT':'0','POLICY_URL':'file://'+t+'/policy.json','GITHUB_OUTPUT':t+'/out','GITHUB_STEP_SUMMARY':t+'/sum','GITHUB_REPOSITORY':'o/r','GITHUB_REPOSITORY_OWNER':'o','GITHUB_RUN_ID':'77','GITHUB_EVENT_NAME':'schedule','BY_HAND':'false','MAX_ROUNDS':'4','MINUTES':'50','MAX_SHIFTS':'6','ITEM':'',**env}
     r=subprocess.run(['bash','-e','-c',code],env=e,cwd=t,text=True,capture_output=True)
     out=open(t+'/out').read().split() if os.path.exists(t+'/out') else []
     ok=want(r,out,open(t+'/log').read(),t); print('ok  ' if ok else 'FAIL',name,out,r.stdout.strip()[-110:].replace('\n',' / '),'' if ok else r.stderr)
@@ -540,8 +540,8 @@ for n,u in(('unreachable','file:///nowhere'),('broken',(d/'broken').as_uri())):
     (d/'last-starts.json').unlink(); Hub.seen=[]; r=server(d,u); tell(f'server: newest timer {n}, uses the last one',r.returncode==0 and len(Hub.seen)==1,r)
 (d/'last-starts.json').unlink(); Hub.code=401; r=server(d,good); tell('server: a failure is passed on',r.returncode==1 and 'expired' in r.stdout,r)
 # ---- Branch names: save-idea.sh, check-name.sh, find-strays.sh ----
-IDEA='## Open\n\n| ID | Title |\n|--|--|\n| B-17 | Trips |\n\n## Done\n\n| B-01 | x |\n'
-ROW="sed -i 's/^| B-17.*/&\\n| B-18 | Rows |/' docs/BACKLOG.md; "
+IDEA='## Open\n\n| ID | Title | Size | Plan | Feedback | Needs you |\n|--|--|--|--|--|--|\n| B-17 | Trips | S | | | |\n\n## Done\n\n| ID | Title | Plan | Done |\n|--|--|--|--|\n| B-01 | x | | ✅ 2026-01-01 |\n'
+ROW="sed -i 's/^| B-17.*/&\\n| B-18 | Rows | M | | ask | |/' docs/BACKLOG.md; "
 def idea(name,do,want,args='calendar-rows ../m ../p',later='',prs=[],post='',env={}):
     """do: what the chat did. later: what landed on main meanwhile. want(r, l, git in the project)"""
     d=tempfile.mkdtemp(); Path(d+'/m').write_text('docs: plan rows (B-18)\n\nWhy.\n'); Path(d+'/p').write_text('The text.\n')
@@ -565,8 +565,14 @@ idea('idea: a new file elsewhere is refused',ROW+'echo 9 > src/new',refused('src
 idea('idea: committed code is refused',ROW+'echo 9 > src/a; git commit -qam x',refused('src/a'))
 idea('idea: a file moved out of plans is refused','git mv docs/plans/plan-1-x.md src/x.md',refused('src/x.md'))
 idea('idea: nothing to save','true',refused('nothing differs'))
-idea('idea: clash with main, and the change stays',ROW,lambda r,l,q:refused('same place')(r,l,q) and 'Rows' in q('cat docs/BACKLOG.md'),later="sed -i 's/^| B-17.*/&\\n| B-19 | Other |/' docs/BACKLOG.md;")
-idea('idea: ID taken meanwhile',ROW,refused('already uses B-18'),later="echo '| B-18 | Done thing |' >> docs/BACKLOG.md;")
+idea('idea: clash with main, and the change stays',"sed -i 's/Trips/Trips mine/' docs/BACKLOG.md",lambda r,l,q:refused('the same item')(r,l,q) and 'Trips mine' in q('cat docs/BACKLOG.md'),later="sed -i 's/Trips/Trips theirs/' docs/BACKLOG.md;")
+idea('idea: a row next to one that changed on main',ROW,lambda r,l,q:saved(r,l,q) and sorted(x[:6] for x in q('cat docs/BACKLOG.md').split('\n') if x.startswith('| B-'))==['| B-01','| B-18','| B-19'],later="sed -i 's/^| B-17.*/| B-19 | Other | S | | | |/' docs/BACKLOG.md;")
+idea('idea: a broken row is refused',"sed -i 's/^| B-17.*/&\\n| B-18 | Rows |/' docs/BACKLOG.md",refused('B-18 has 2 cells instead of 6'))
+IGN=ROW+"echo pics > .gitignore; git add .gitignore; git commit -qm i; git push -q origin HEAD:main; mkdir -p docs/plans/m/pics; echo x > docs/plans/m/pics/a.png; "
+idea('idea: ignored pictures are not left out quietly',IGN,lambda r,l,q:refused('docs/plans/m/pics/a.png')(r,l,q))
+idea('idea: ignored pictures, committed on purpose',IGN+'git add -f docs/plans; git commit -qm p',lambda r,l,q:saved(r,l,q) and 'docs/plans/m/pics/a.png' in q('git show --name-only --format= HEAD'))
+idea('idea: a Mac folder file is no reason to stop',ROW+"echo .DS_Store > .git/info/exclude; touch docs/plans/.DS_Store",saved)
+idea('idea: ID taken meanwhile',ROW,refused('already uses B-18'),later="echo '| B-18 | Done thing | | ✅ 2026-01-02 |' >> docs/BACKLOG.md;")
 idea('idea: plan number taken meanwhile',ROW+PLAN,refused('already has a plan 2'),later='echo o > docs/plans/plan-2-other.md;')
 for bad_ in('Rows','a_b','../x','-a','a--b','a'*41,'"a b"'): idea('idea: topic '+bad_[:8],ROW,refused('NOT SAVED'),args=f'{bad_} ../m ../p')
 idea('idea: missing text',ROW,refused('missing or empty'),args='calendar-rows ../m ../nope')
@@ -592,11 +598,86 @@ triage('sorted: from a folder inside the project',ROW+'cd src',kept)
 triage('sorted: nothing had to change','rm .feedback/pull-request.md',lambda r,l,q:r.returncode==0 and 'SAVED: nothing had to change' in r.stdout and said(l) and there(q)=='' and 'title=' not in l and q('cat .feedback/comment.md').endswith('Nothing in the backlog had to change.\n\n<!-- biryani:sorted 77 -->'))
 triage('sorted: a touched lock file stays out',ROW+'echo 2 > src/a; git add src/a',lambda r,l,q:kept(r,l,q) and q('git show --name-only --format= HEAD')=='docs/BACKLOG.md')
 triage('sorted: committed code is refused',ROW+'echo 2 > src/a; git commit -qam x',unsaved('src/a'))
+triage('sorted: a broken backlog is refused',"sed -i 's/| S |/| huge |/' docs/BACKLOG.md",unsaved('needs S, M or L'))
 triage('sorted: no reply yet',ROW+'rm .feedback/reply.md',unsaved('reply.md'))
 triage('sorted: no pull request text yet',ROW+'rm .feedback/pull-request.md',unsaved('pull-request.md'))
 triage('sorted: only on its own branch',ROW,unsaved('only works on the branch'),branch='auto/run-77')
 triage('sorted: a refused push is not saved',ROW+'git remote set-url origin /nowhere',lambda r,l,q:r.returncode==1 and 'refused the push' in r.stderr and not said(l) and 'title=' not in l)
 triage('sorted: again finds the pull request',ROW+'$BIRYANI/scripts/save-triage.sh > /dev/null; : > $LOG',lambda r,l,q:r.returncode==0 and 'SAVED: https://x/1' in r.stdout and 'title=' not in l and said(l),prs=[{'html_url':'https://x/1'}])
+
+# ---- merge-backlog.py: the backlog, item by item ----
+HEAD_='# Backlog\n\nIntro.\n\n## Open\n\n| ID | T | Needs you |\n|--|--|--|\n'
+def bl(open_,done='B-01',intro='Intro.'):
+    row=lambda x:'| '+x.replace(':',' | ')+' | |\n'
+    return HEAD_.replace('Intro.',intro)+''.join(map(row,open_.split()))+'\n## Done\n\n| ID | T |\n|--|--|\n'+''.join(map(row,done.split()))
+def rowed(name,base,ours,theirs,want,code=0):
+    """want: the merged file, or None for a real conflict"""
+    for way,(a,b_) in(('',(ours,theirs)),(' (other way)',(theirs,ours))):
+        d=tempfile.mkdtemp()
+        for n,x in(('b',base),('o',a),('t',b_)): Path(d+'/'+n).write_text(x)
+        r=subprocess.run([ROOT+'/scripts/merge-backlog.py','b','o','t'],cwd=d,text=True,capture_output=True); got=Path(d+'/o').read_text()
+        wants=want if isinstance(want,(list,tuple)) else [want]
+        tell('rows: '+name+way,r.returncode==1 if want is None else r.returncode==0 and got in wants,r.stderr+got)
+A3='B-1:a B-2:b B-3:c'
+rowed('neighbors changed',bl(A3),bl('B-1:a2 B-2:b B-3:c'),bl('B-1:a B-2:b2 B-3:c'),bl('B-1:a2 B-2:b2 B-3:c'))
+rowed('one ships, its neighbor is answered',bl(A3),bl('B-1:a B-3:c','B-01 B-2:b'),bl('B-1:a2 B-2:b B-3:c2'),bl('B-1:a2 B-3:c2','B-01 B-2:b'))
+rowed('one ships, new ones come behind it',bl(A3),bl('B-1:a B-2:b','B-01 B-3:c'),bl(A3+' B-4:d B-5:e'),bl('B-1:a B-2:b B-4:d B-5:e','B-01 B-3:c'))
+rowed('the last one ships while new ones come',bl('B-1:a'),bl('','B-01 B-1:a'),bl('B-1:a B-2:b'),bl('B-2:b','B-01 B-1:a'))
+rowed('two ship',bl(A3),bl('B-2:b B-3:c','B-01 B-1:a'),bl('B-1:a B-3:c','B-01 B-2:b'),[bl('B-3:c','B-01 B-1:a B-2:b'),bl('B-3:c','B-01 B-2:b B-1:a')])
+rowed('new ones in the same place',bl(A3),bl('B-1:a B-8:x B-2:b B-3:c'),bl('B-1:a B-9:y B-2:b B-3:c'),[bl('B-1:a B-8:x B-9:y B-2:b B-3:c'),bl('B-1:a B-9:y B-8:x B-2:b B-3:c')])
+rowed('new one on top',bl(A3),bl('B-9:y '+A3),bl('B-1:a2 B-2:b B-3:c'),bl('B-9:y B-1:a2 B-2:b B-3:c'))
+rowed('a new order, and an answer',bl(A3),bl('B-3:c B-1:a B-2:b'),bl('B-1:a B-2:b2 B-3:c'),bl('B-3:c B-1:a B-2:b2'))
+rowed('a new order, one ships and one is new',bl(A3),bl('B-3:c B-1:a B-2:b'),bl('B-2:b B-3:c B-4:d','B-01 B-1:a'),bl('B-3:c B-4:d B-2:b','B-01 B-1:a'))
+rowed('the same change twice',bl(A3),bl('B-1:a2 B-2:b B-3:c'),bl('B-1:a2 B-2:b B-3:c'),bl('B-1:a2 B-2:b B-3:c'))
+rowed('the text and a row',bl(A3),bl(A3,intro='New intro.'),bl('B-1:a2 B-2:b B-3:c'),bl('B-1:a2 B-2:b B-3:c',intro='New intro.'))
+rowed('dropped on one side',bl(A3),bl('B-1:a B-3:c'),bl('B-1:a2 B-2:b B-3:c'),bl('B-1:a2 B-3:c'))
+rowed('the same item changed differently: conflict',bl(A3),bl('B-1:x B-2:b B-3:c'),bl('B-1:y B-2:b B-3:c'),None)
+rowed('changed while it ships: conflict',bl(A3),bl('B-1:a B-3:c','B-01 B-2:b'),bl('B-1:a B-2:b2 B-3:c'),None)
+rowed('the same new ID for two things: conflict',bl(A3),bl('B-9:x '+A3),bl(A3+' B-9:y'),None)
+rowed('two new orders: conflict',bl(A3),bl('B-3:c B-1:a B-2:b'),bl('B-2:b B-1:a B-3:c'),None)
+rowed('the text on both sides: conflict',bl(A3),bl(A3,intro='x'),bl(A3,intro='y'),None)
+rowed('broken format: a conflict, never a guess',bl(A3),bl(A3).replace('## Done','## Finished'),bl('B-1:a2 B-2:b B-3:c'),None)
+rowed('an ID that was there twice: a conflict',bl(A3+' B-1:z'),bl(A3+' B-1:z'),bl('B-1:a2 B-2:b B-3:c B-1:z'),None)
+# What really happened: Scheddy #128 and #129.
+Q='Keep the number? Options: a; b'
+rowed('Scheddy #129',bl('B-91:pto:Q? B-92:sort:Q? B-94:shadcn B-95:buttons'),bl('B-111:box B-91:pto B-92:sort-month B-94:shadcn B-95:buttons'),bl('B-91:pto:Q? B-92:sort:Q? B-94:shadcn:npm? B-95:buttons'),bl('B-111:box B-91:pto B-92:sort-month B-94:shadcn:npm? B-95:buttons'))
+
+# ---- check-backlog.py: the format every script reads ----
+def format(name,text,*words):
+    r=subprocess.run([ROOT+'/scripts/check-backlog.py','-'],input=text,text=True,capture_output=True)
+    tell('format: '+name,(r.returncode==1 and len(r.stdout.splitlines())==len(words) and all(w in r.stdout for w in words)) if words else (r.returncode==0 and r.stdout==''),r.stdout+r.stderr)
+TPL=Path(ROOT+'/templates/docs/BACKLOG.md').read_text()
+format('the template is fine',TPL)
+format('a filled one is fine',IDEA)
+format('dropped items are fine',IDEA.replace('✅ 2026-01-01','✂️ dropped by user'))
+format('no Done heading',IDEA.split('## Done')[0],'no "## Done"')
+format('a renamed column',IDEA.replace('Needs you','Question'),'header of Open','comes before the header','Open has no header')
+format('a cell with a bar in it',IDEA.replace('Trips','Trips | more'),'B-17 has 7 cells instead of 6')
+format('a cell too few',IDEA.replace('| S | | | |','| S | | |'),'B-17 has 5 cells')
+format('no size',IDEA.replace('| S |','| |'),'S, M or L')
+format('feedback that is not ask',IDEA.replace('| S | | |','| S | | yes |'),'"ask" or empty')
+format('done without a date',IDEA.replace('✅ 2026-01-01','yes'),'needs "✅ YYYY-MM-DD"')
+format('the same ID twice',IDEA.replace('B-01','B-17'),'already on line')
+format('a row outside the tables',IDEA+'\n## Later\n\n| B-30 | x |\n','B-30 is outside')
+format('no title',IDEA.replace('Trips',''),'no title')
+
+# ---- merge.sh when GitHub says no: only the backlog may be in the way ----
+def refused_merge(name,mine,main,want,shows=True,hook='',env={}):
+    d=tempfile.mkdtemp()
+    sh(f"git init -q --bare -b main r.git; git -C r.git config uploadpack.allowAnySHA1InWant true; git clone -q r.git w 2>/dev/null; cd w; {IDENT} mkdir -p docs src; echo '{bl(A3)}' > docs/BACKLOG.md; echo 1 > src/a; git add -A; git commit -qm base; git push -q origin HEAD:main; git switch -qc auto/run-1; {mine}; git add -A; git commit -qm mine; git push -q origin HEAD; git switch -q main; {main}; git add -A; git commit -q --allow-empty -m theirs; git push -q origin main",d)
+    if hook: Path(d+'/r.git/hooks/pre-receive').write_text('#!/bin/sh\n'+hook); os.chmod(d+'/r.git/hooks/pre-receive',0o755)
+    q=lambda c:subprocess.run(['bash','-c',c],cwd=d+'/r.git',text=True,capture_output=True).stdout.strip()
+    res.append(run(M,'refused: '+name,[('pulls/5/files',[{'filename':'docs/BACKLOG.md'},{'filename':'src/a'}]),('pulls/5',{'title':'feat: "x" $(y)','merged':shows})],{**E,'SHA':q('git rev-parse auto/run-1'),'PROJECT_URL':d+'/r.git','GH_TOKEN':'t','BY':'x',**env},refuse=True,want=lambda r,o,l,t:want(r,o,l,q)))
+ONE,TWO="sed -i 's/| B-1 | a/| B-1 | a2/' docs/BACKLOG.md; echo 2 > src/a","sed -i 's/| B-2 | b/| B-2 | b2/' docs/BACKLOG.md; echo 3 > src/b"
+def onto(r,o,l,q): return r.returncode==0 and o==['sha='+q('git rev-parse main')] and 'assignees' not in l and 'a2' in q('git show main:docs/BACKLOG.md') and 'b2' in q('git show main:docs/BACKLOG.md') and q('git show main:src/a main:src/b')=='2\n3' and q('git log -1 --format=%s%n%b main').split('\n')[:2]==['Merge pull request #5 from o/auto/run-1','feat: "x" $(y)'] and q('git rev-parse main^2')==q('git rev-parse auto/run-1') and q('git log -1 --format=%s main^1')=='theirs'
+def left(r,o,l,q): return r.returncode==0 and o==[] and 'assignees' in l and 'DELETE' not in l and q('git log -1 --format=%s main')=='theirs'
+refused_merge('neighboring rows: merged by a script',ONE,TWO,lambda *a:onto(*a) and 'DELETE' in a[2])
+refused_merge('GitHub is slow to notice: the branch stays',ONE,TWO,lambda *a:onto(*a) and 'DELETE' not in a[2] and "doesn't show it as merged" in a[0].stdout,shows=False)
+refused_merge('code conflicts too: left for the next run',ONE,TWO.replace('src/b','src/a'),left)
+refused_merge('the same item: left for the next run',ONE,"sed -i 's/| B-1 | a/| B-1 | zz/' docs/BACKLOG.md",left)
+refused_merge('no conflict at all: another reason',ONE,'echo 3 > src/b',lambda *a:left(*a) and 'another reason' in a[0].stderr)
+refused_merge('main is protected',ONE,TWO,left,hook='exit 1')
+refused_merge('a merge landed in between: second try',ONE,TWO,onto,hook='[ -e ran ] || { touch ran; exit 1; }')
 
 CN=script('check-name')
 def named(name,ref,changed,want,draft=False,com=[]):

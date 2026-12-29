@@ -19,6 +19,16 @@ in. Then, before any other question:
   `docs/BACKLOG.md`. Compare by meaning, not by keyword. If the idea is already there,
   shipped or dropped, say so and ask what is different now.
 - Look at the code the idea touches.
+- **Look for answers they already gave.** A question under "Needs you" may have been
+  answered on GitHub without reaching the backlog. Read the closed issues it could be in:
+  `gh api "repos/OWNER/REPO/issues?labels=playtest&state=closed&per_page=20"` has ticked
+  boxes in the body, and there can be comments. Never ask such a question again. Record the
+  answer instead, and say that you did.
+- **Look for work this would undo.** The loop keeps building while you talk. If an open item
+  or an open pull request would be replaced or redone by the idea, say so right away, before
+  your first question, and offer to put it on hold. On hold means "On hold: may be replaced
+  by ..." in its **Needs you** cell, without a question mark, saved at once as step 5 says.
+  Take it off hold, or drop the item, when you write the idea down.
 - **Facts are your job.** Never ask what you could look up in the code, the docs or on
   the web.
 
@@ -73,6 +83,14 @@ correct and play back only that part. **Write nothing until they say yes.**
 Follow the backlog skill (`../backlog/SKILL.md`, next to this one) for rows, order and
 sizes. Split it into items that are useful by themselves. Their yes is the OK that skill
 asks for, so leave **Needs you** empty, unless they left something open on purpose.
+
+**Check that the loop can build it.** It works alone on GitHub's machines and can only do
+what it's allowed to. Go through the items and ask of each: does it need a new package, a
+command, a key, a website, or a change to `.github/`? The loop may only run what's under
+`commands` in `.github/biryani.json`, and never changes `.github/` itself. If something is
+missing, tell the user what it is and what allowing it means, and offer a separate pull
+request for it that they merge. Until then, say so in the first item that needs it, under
+**Needs you**.
 
 Anything with rules or choices gets a plan in `docs/plans/`:
 

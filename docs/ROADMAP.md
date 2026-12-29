@@ -29,6 +29,11 @@ as often as `every` in `policy.json` says.
 - Saving sorted feedback with a script, and sorting it again if nothing was saved. Two answers and
   a bug report got lost before that ([Scheddy #109](https://github.com/kirktobridge/scheddy/issues/109),
   [#120](https://github.com/kirktobridge/scheddy/issues/120))
+- Merging the backlog item by item. Replaying
+  [Scheddy #129](https://github.com/kirktobridge/scheddy/pull/129), a conflict that took a Claude
+  run to fix, gives the right rows. No real run has used it yet
+- Chats looking for earlier answers, for open work that an idea would undo, and for what the loop
+  isn't allowed to do
 - Going back with the Release button, and Release refusing a version that doesn't fit
 - The one issue when a project is behind
 - Claude being started on a pull request that has no stamp for [the map](map). The hook that
@@ -91,6 +96,8 @@ Parked: a [private live view](BRAIN.md), and a daily check-in that books feedbac
 - **Feedback counts as sorted only when a script saw it saved.** Claude's own comment used to be
   enough, and it once said "recorded" while its push had been refused. Now a script pushes, replies
   and leaves a mark, and the `triaged` label depends on that.
+- **The backlog stays one table, and a script merges it by item.** One file per item would avoid
+  conflicts too, but everything that reads the backlog would have to change.
 - **The loop never edits workflow files.** That would take a stronger key. It opens one
   issue instead.
 - **Claude judges whether the map is still right, scripts only ask.** Checks on what it says
