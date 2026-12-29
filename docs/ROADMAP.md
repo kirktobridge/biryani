@@ -26,6 +26,9 @@ as often as `every` in `policy.json` says.
 - The feedback form
 - Saving a chat's backlog change with a script, the check on its branch name, the search for
   changes that never got a pull request, and holding one back as a draft
+- Saving sorted feedback with a script, and sorting it again if nothing was saved. Two answers and
+  a bug report got lost before that ([Scheddy #109](https://github.com/kirktobridge/scheddy/issues/109),
+  [#120](https://github.com/kirktobridge/scheddy/issues/120))
 - Going back with the Release button, and Release refusing a version that doesn't fit
 - The one issue when a project is behind
 - Keeping [the map](map) up to date: the hook that stops a push, and Claude being started on
@@ -85,6 +88,9 @@ Parked: a [private live view](BRAIN.md), and a daily check-in that books feedbac
   branch name and a rule to stick to it, so one followed that and its change waited for
   nothing ([Scheddy #83](https://github.com/kirktobridge/scheddy/pull/83)). The name stays
   meaningful instead of merging whatever only touches the backlog.
+- **Feedback counts as sorted only when a script saw it saved.** Claude's own comment used to be
+  enough, and it once said "recorded" while its push had been refused. Now a script pushes, replies
+  and leaves a mark, and the `triaged` label depends on that.
 - **The loop never edits workflow files.** That would take a stronger key. It opens one
   issue instead.
 - **Claude judges whether the map is still right, scripts only ask.** Checks on what it says

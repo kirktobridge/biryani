@@ -22,7 +22,7 @@ fi
   # What Claude may do by itself while it builds, plus the project's own commands.
   tools='Skill,Edit,Write,Bash(date:*),Bash(git add:*),Bash(git commit:*),Bash(git push -u origin HEAD),Bash(git push origin HEAD)'
   tools+=',Bash(gh pr create:*),Bash(gh pr view:*),Bash(gh pr comment:*),Bash(gh issue comment:*)'
-  tools+=",Bash($here/check-uat.sh)"
+  tools+=",Bash($here/save-triage.sh),Bash($here/check-uat.sh)"
   tools+=$(jq -r '(.commands // []) | map(",Bash(\(.))") | join("")' "$file")
   never='Bash(gh pr merge:*),Bash(git push --force:*),Bash(git push -f:*),Bash(git push origin main:*),Bash(git push origin HEAD:main)'
   printf 'claude_args<<BIRYANI_END\n--model opus\n--max-turns 250\n--allowedTools "%s"\n--disallowedTools "%s"\nBIRYANI_END\n' "$tools" "$never"

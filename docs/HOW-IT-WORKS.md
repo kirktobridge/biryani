@@ -171,5 +171,10 @@ that:
 
 - In a public repo, issues, run logs (with your usage percentages) and screenshots are
   public too.
+- **Your feedback can't get lost unnoticed.** Once Claude has sorted it,
+  [save-triage.sh](../scripts/save-triage.sh) saves the change, opens the pull request and replies
+  on the issue. [confirm.sh](../scripts/confirm.sh) adds the `triaged` label only if that pull
+  request exists, or if the script saw that nothing had to change. Otherwise the run fails, its log
+  says which commands were refused, and the feedback is sorted again.
 - Only feedback from you and people with access to the repo is used. The issues the
   loop opens are locked, so strangers can't comment on them.

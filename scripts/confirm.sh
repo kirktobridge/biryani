@@ -21,12 +21,22 @@ case "$MODE" in
       echo "::warning::Claude changed nothing on #$PR, so it's yours now."
     fi ;;
   triage)
-    replies=$(gh api --paginate "$repo/issues/$ISSUE/comments?per_page=100" --jq '.[] | select(.user.login == "claude[bot]") | .id' | wc -l)
+    # Feedback only counts as sorted when a script saw it happen. Claude's own word isn't
+    # enough: it once said so while its push had been refused, and the answers were lost.
     url=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$BRANCH" --state all --json url --jq '.[0].url // empty')
-    if (( replies == 0 )) && [[ -n "$url" ]]; then
+    # The mark that save-triage.sh leaves, from this run only.
+    said=$(gh api --paginate "$repo/issues/$ISSUE/comments?per_page=100" --jq \
+      ".[] | select(.user.type == \"Bot\" and ((.body // \"\") | contains(\"<!-- biryani:sorted $GITHUB_RUN_ID -->\"))) | .id" | wc -l)
+    left=$(git diff --name-only "$START" -- docs; git ls-files --others --exclude-standard -- docs)
+    if [[ -z "$url" && ( "$said" == 0 || -n "$left" ) ]]; then
+      echo "::error::The feedback in #$ISSUE was not saved, so it will be sorted again."
+      # Claude's output is hidden, so this is the only trace of a refused command.
+      jq -r '.. | .permission_denials? // empty | .[] | .tool_input.command // empty | gsub("\\s+"; " ") | "Refused: \(.[:200])"' \
+        "$RUNNER_TEMP/claude-execution-output.json" 2> /dev/null || true
+      exit 1
+    fi
+    if [[ "$said" == 0 ]]; then
       gh api "$repo/issues/$ISSUE/comments" -f body="Your feedback is sorted into the backlog in $url." --silent
-    elif (( replies == 0 )); then
-      echo "::error::Claude didn't report back on #$ISSUE, so its feedback will be sorted again next run."; exit 1
     fi
     gh label create triaged --repo "$GITHUB_REPOSITORY" --force --color 0e8a16 --description "Feedback is in the backlog"
     gh api "$repo/issues/$ISSUE/labels" -f 'labels[]=triaged' --silent
