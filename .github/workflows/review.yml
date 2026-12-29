@@ -24,6 +24,38 @@ on:
         required: true
 
 jobs:
+  # Tells you when a backlog change sits under a name the loop doesn't pick up.
+  branch-name:
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      !startsWith(github.head_ref, 'auto/run-') && !startsWith(github.head_ref, 'auto/triage-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+    steps:
+      # This version of Biryani, kept outside the project's folder.
+      - uses: actions/checkout@v6
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .biryani
+          persist-credentials: false
+      - name: Set up Biryani
+        env:
+          SHARED_REPO: ${{ job.workflow_repository }}
+        run: |
+          rm -rf "$RUNNER_TEMP/biryani"
+          mv .biryani "$RUNNER_TEMP/biryani"
+          { echo "BIRYANI=$RUNNER_TEMP/biryani"; echo "SHARED_REPO=$SHARED_REPO"; } >> "$GITHUB_ENV"
+      - name: Check the branch name
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: $BIRYANI/scripts/check-name.sh
+
   # Read-only: this job's token can't push, comment or merge.
   review:
     if: >-
@@ -57,6 +89,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: $BIRYANI/scripts/settings.sh
+      # Counts as a review that didn't finish, so decide.sh restarts it once the pull
+      # request is marked as ready. Asked live: a restart still has the old event.
+      - name: Check that a chat isn't holding this back
+        if: startsWith(github.head_ref, 'auto/idea-')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          if [[ "$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .draft)" == true ]]; then
+            echo '::error::Held back as a draft. Mark it as ready, and the next run has it reviewed.'; exit 1
+          fi
       - uses: actions/checkout@v6
         with:
           ref: ${{ github.event.pull_request.head.sha }}

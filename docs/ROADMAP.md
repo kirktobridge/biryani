@@ -14,7 +14,8 @@ Picking and building items, reviews that ask for changes, fixing them, merging, 
 starting the next run, saving and resuming unfinished work, retrying after a failure,
 updating the live site, sorting feedback into the backlog, questions before building,
 a UAT from start to finish, releasing `v1` with the button, Scheddy updating itself
-from it, and the shared timer: the home server fetching it from `v1` and starting Scheddy
+from it, an idea talked through in a chat and merged by itself
+([Scheddy #107](https://github.com/kirktobridge/scheddy/pull/107)), and the shared timer: the home server fetching it from `v1` and starting Scheddy
 as often as `every` in `policy.json` says.
 
 ## Built, not seen for real
@@ -23,7 +24,8 @@ as often as `every` in `policy.json` says.
 - Waiting at 70% usage
 - Stopping to ask for help after repeated failures
 - The feedback form
-- **Talk through an idea**: the interview, and its backlog change merging by itself
+- Saving a chat's backlog change with a script, the check on its branch name, the search for
+  changes that never got a pull request, and holding one back as a draft
 - Going back with the Release button, and Release refusing a version that doesn't fit
 - The one issue when a project is behind
 - Sorting out a clash with `main`: a script now merges `main` before Claude starts. Before
@@ -75,5 +77,9 @@ Parked: a [private live view](BRAIN.md), and a daily check-in that books feedbac
 - **Release looks at the real projects, not only at the copies here.** Copies get old.
 - **Updates go straight to a project's `main`.** A plain script writes them, and pressing
   Release was the OK. Claude's own changes to those files still wait for the owner.
+- **A script names a chat's branch, and scripts on GitHub check it.** Chats are given another
+  branch name and a rule to stick to it, so one followed that and its change waited for
+  nothing ([Scheddy #83](https://github.com/kirktobridge/scheddy/pull/83)). The name stays
+  meaningful instead of merging whatever only touches the backlog.
 - **The loop never edits workflow files.** That would take a stronger key. It opens one
   issue instead.

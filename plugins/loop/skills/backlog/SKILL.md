@@ -44,6 +44,13 @@ If the user is here and the idea is big or vague, use the interview skill
    become tick boxes for the user, who is asked as soon as it merges. Clear the cell once it's answered,
    or drop the item if the answer is no.
 
+## Saving a change made in a chat
+
+A change to the backlog by itself, such as a new idea or an answer to a question, is saved
+with `../../../../scripts/save-idea.sh` (from this file), as step 5 of the interview skill
+says. Never pick the branch name yourself: the loop doesn't see other names. In an
+unattended run, save it the way that run's instructions say instead.
+
 ## Finishing or dropping an item
 
 Move its row to **Done** with `✅ YYYY-MM-DD`, or `✂️ reason` if dropped.

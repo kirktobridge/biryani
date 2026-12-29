@@ -24,7 +24,7 @@ while i<len(a):
 if '-X' in a or '-f' in a:
     if '/merge' in url and d.get('refuse'): sys.exit(1)
     if '--silent' in a: sys.exit(0)
-    r={'number':99}
+    r={'number':99,'html_url':'https://github.com/o/r/pull/99'}
 else:
     for k,v in d['get']:
         if k in url: r=v; break
@@ -352,7 +352,7 @@ tell('sync files: a second time finds nothing',syncf(d)[1]=={'changed':[],'probl
 import yaml
 form=yaml.safe_load(now[OWNED[1]]); link=yaml.safe_load(now[OWNED[0]])['contact_links'][0]['url']
 tell('sync files: the reminder is safe in the form',form['body'][0]['attributes']['value'].endswith('Say "hi": leave out # private details.'),form)
-tell('sync files: the chat link is right','repositories=o/r,kirktobridge/biryani&' in link and 'idea%20for%20Scheddy%2C' in link,link)
+tell('sync files: the chat link is right','repositories=o/r,kirktobridge/biryani&' in link and 'idea%20for%20Scheddy%2C' in link and 'auto%2Fidea-%20branch' in link and link.endswith('My%20idea%3A%20'),link)
 (d/'CLAUDE.md').write_text(md.replace('## New ideas','## Changed by hand')+'\nAfter.\n'); r,o=syncf(d)
 tell('sync files: only its own part is put back',o['changed']==['CLAUDE.md'] and (d/'CLAUDE.md').read_text()==md+'\nAfter.\n')
 for n,cut in(('no end','<!-- biryani:end -->'),('no start',md[md.index('<!-- biryani:start'):md.index('\n## New')])):
@@ -519,4 +519,86 @@ tell('server: the log never has the key','started' in (d/'timer.log').read_text(
 for n,u in(('unreachable','file:///nowhere'),('broken',(d/'broken').as_uri())):
     (d/'last-starts.json').unlink(); Hub.seen=[]; r=server(d,u); tell(f'server: newest timer {n}, uses the last one',r.returncode==0 and len(Hub.seen)==1,r)
 (d/'last-starts.json').unlink(); Hub.code=401; r=server(d,good); tell('server: a failure is passed on',r.returncode==1 and 'expired' in r.stdout,r)
+# ---- Branch names: save-idea.sh, check-name.sh, find-strays.sh ----
+IDEA='## Open\n\n| ID | Title |\n|--|--|\n| B-17 | Trips |\n\n## Done\n\n| B-01 | x |\n'
+ROW="sed -i 's/^| B-17.*/&\\n| B-18 | Rows |/' docs/BACKLOG.md; "
+def idea(name,do,want,args='calendar-rows ../m ../p',later='',prs=[],post='',env={}):
+    """do: what the chat did. later: what landed on main meanwhile. want(r, l, git in the project)"""
+    d=tempfile.mkdtemp(); Path(d+'/m').write_text('docs: plan rows (B-18)\n\nWhy.\n'); Path(d+'/p').write_text('The text.\n')
+    sh(f"git init -q --bare -b main r.git; git clone -q r.git w 2>/dev/null; cd w; {IDENT} mkdir -p docs/plans src; cat > docs/BACKLOG.md <<'X'\n{IDEA}X\necho p > docs/plans/plan-1-x.md; echo 1 > src/a; git add -A; git commit -qm base; git push -q origin HEAD:main; git switch -qc claude/given",d)
+    if later: sh(f'git clone -q r.git o; cd o; {IDENT} {later} git add -A; git commit -qm later; git push -q origin HEAD:main',d)
+    q=lambda c:subprocess.run(['bash','-c',c],cwd=d+'/w',text=True,capture_output=True).stdout.strip()
+    pre=f'cd {d}/w; git config user.name a; git config user.email a@a; git remote set-url origin https://github.com/o/r.git; export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=url.{d}/r.git.insteadOf GIT_CONFIG_VALUE_0=https://github.com/o/r.git\n{do}\n'
+    q2=lambda c:q(f'export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=url.{d}/r.git.insteadOf GIT_CONFIG_VALUE_0=https://github.com/o/r.git; {c}')
+    res.append(run(pre+f'$BIRYANI/scripts/save-idea.sh {args}{post}',name,[('pulls?state=all',prs)],env,want=lambda r,o,l,t:want(r,l,q2)))
+there=lambda q:q('git ls-remote origin "refs/heads/auto/*" | cut -f2')
+def saved(r,l,q): return r.returncode==0 and 'SAVED: https://github.com/o/r/pull/99' in r.stdout and there(q)=='refs/heads/auto/idea-calendar-rows' and 'B-18' in q('git show origin/auto/idea-calendar-rows:docs/BACKLOG.md || git show HEAD:docs/BACKLOG.md') and q('git status --porcelain')=='' and q('git branch --show-current')=='auto/idea-calendar-rows'
+def refused(word,remote=''): return lambda r,l,q:r.returncode==1 and word in r.stderr and 'SAVED:' not in r.stdout and there(q)==remote and 'title=' not in l
+PLAN='echo p > docs/plans/plan-2-rows.md; '
+idea('idea: saves what was not committed',ROW+PLAN,lambda r,l,q:saved(r,l,q) and 'title=docs: plan rows (B-18)' in l and 'head=auto/idea-calendar-rows' in l and 'draft=false' in l and q('git show --name-only --format= HEAD').split()==['docs/BACKLOG.md','docs/plans/plan-2-rows.md'])
+idea('idea: saves what was committed',ROW+'git commit -qam x; git commit -q --allow-empty -m y',lambda r,l,q:saved(r,l,q) and q('git log --format=%s').split('\n')==['docs: plan rows (B-18)','base'])
+idea('idea: held back as a draft',ROW,lambda r,l,q:saved(r,l,q) and 'draft=true' in l,args='--draft calendar-rows ../m ../p')
+idea('idea: goes on the newest main',ROW,lambda r,l,q:saved(r,l,q) and q('cat src/a')=='2' and q('git log --format=%s -2').split('\n')[1]=='later',later='echo 2 > src/a;')
+idea('idea: from a folder inside the project',ROW+'cd src',saved,args='calendar-rows ../../m ../../p')
+idea('idea: code is refused, and stays',ROW+'echo 9 > src/a',lambda r,l,q:refused('src/a')(r,l,q) and q('cat src/a')=='9')
+idea('idea: a new file elsewhere is refused',ROW+'echo 9 > src/new',refused('src/new'))
+idea('idea: committed code is refused',ROW+'echo 9 > src/a; git commit -qam x',refused('src/a'))
+idea('idea: a file moved out of plans is refused','git mv docs/plans/plan-1-x.md src/x.md',refused('src/x.md'))
+idea('idea: nothing to save','true',refused('nothing differs'))
+idea('idea: clash with main, and the change stays',ROW,lambda r,l,q:refused('same place')(r,l,q) and 'Rows' in q('cat docs/BACKLOG.md'),later="sed -i 's/^| B-17.*/&\\n| B-19 | Other |/' docs/BACKLOG.md;")
+idea('idea: ID taken meanwhile',ROW,refused('already uses B-18'),later="echo '| B-18 | Done thing |' >> docs/BACKLOG.md;")
+idea('idea: plan number taken meanwhile',ROW+PLAN,refused('already has a plan 2'),later='echo o > docs/plans/plan-2-other.md;')
+for bad_ in('Rows','a_b','../x','-a','a--b','a'*41,'"a b"'): idea('idea: topic '+bad_[:8],ROW,refused('NOT SAVED'),args=f'{bad_} ../m ../p')
+idea('idea: missing text',ROW,refused('missing or empty'),args='calendar-rows ../m ../nope')
+AGAIN='$BIRYANI/scripts/save-idea.sh calendar-rows ../m ../p > /dev/null; '
+idea('idea: again finds the pull request',ROW+AGAIN+': > $LOG',lambda r,l,q:r.returncode==0 and 'SAVED: https://x/1' in r.stdout and 'title=' not in l,prs=[{'html_url':'https://x/1'}])
+idea('idea: again after no pull request',ROW+AGAIN,saved)
+idea('idea: topic used for something else',ROW+AGAIN+"git switch -q claude/given; sed -i 's/Trips/Trips!/' docs/BACKLOG.md",lambda r,l,q:r.returncode==1 and 'already exists with something else' in r.stderr)
+idea('idea: no pull request is not saved',ROW+'printf "#!/bin/sh\\nexit 1\\n" > ${FIX%fix}gh',lambda r,l,q:r.returncode==1 and 'HALF SAVED' in r.stderr and 'SAVED: http' not in r.stdout and there(q)!='')
+
+CN=script('check-name')
+def named(name,ref,changed,want,draft=False,com=[]):
+    res.append(run(CN,'name: '+name,[('/files',[{'filename':x} for x in changed]),('/comments',com),('pulls/5',{'draft':draft,'head':{'ref':ref}})],{'PR':'5'},want=want))
+silent=lambda r,o,l,t:r.returncode==0 and 'assignees' not in l and 'body=' not in l
+red=lambda r,o,l,t:r.returncode==1 and 'assignees[]=o' in l and 'biryani:branch-name' in open(t+'/name.md').read()
+BLOG=['docs/BACKLOG.md','docs/plans/plan-2-x.md']
+named('right name','auto/idea-x',BLOG,silent)
+named('wrong name fails','claude/x',BLOG,red)
+named('wrong name, draft is left alone','claude/x',BLOG,silent,draft=True)
+named('said once, still fails','claude/x',BLOG,lambda r,o,l,t:r.returncode==1 and 'assignees' not in l and 'body=' not in l,com=[{'id':1,'user':{'login':'github-actions[bot]'},'body':'<!-- biryani:branch-name -->'}])
+named('someone else cannot silence it','claude/x',BLOG,red,com=[{'id':1,'user':{'login':'evil'},'body':'<!-- biryani:branch-name -->'}])
+named('unknown auto/ kind fails','auto/idee-x',['src/a'],red)
+named('with code: told, not failed','claude/x',BLOG+['src/a'],lambda r,o,l,t:r.returncode==0 and 'assignees[]=o' in l)
+named('only code','feat/x',['src/a','docs/VISION.md'],silent)
+res.append(run(M,'merge: unknown kind is handed over',f('docs/BACKLOG.md'),{**E,'BRANCH':'auto/other-x'},want=lambda *a:handed(*a) and '/merge' not in a[2]))
+
+FS=script('find-strays')
+def strays(name,want,ref='claude/x',changed=BLOG,age=7200,prs=[],issues=[],env={},cmp=None):
+    when=time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime(time.time()-age))
+    g=[('pulls?state=all',prs),('/branches',[{'name':'main','commit':{'sha':'m'}},{'name':ref,'commit':{'sha':'s1'}}])]+([('compare/',cmp or {'files':[{'filename':x} for x in changed],'commits':[{'commit':{'committer':{'date':when}}}]})] if cmp!=0 else [])
+    g+=[('labels=biryani-stray',issues),('/files',[{'filename':x} for x in changed]),('/comments',[]),('pulls/5',{'draft':False,'head':{'ref':ref}})]
+    res.append(run(FS,'strays: '+name,g,env,want=lambda r,o,l,t:r.returncode==0 and want(l,open(t+'/strays.md').read() if os.path.exists(t+'/strays.md') else '')))
+asks=lambda l,b:l.count('title=A backlog change')==1 and 'biryani:stray claude/x s1 ' in b and 'lock' in l
+def pr5(ref='claude/x',sha='s1',state='open',draft=False): return [{'number':5,'state':state,'draft':draft,'head':{'ref':ref,'sha':sha,'repo':{'full_name':'o/r'}},'base':{'repo':{'full_name':'o/r'}}}]
+said_=lambda st:[{'number':7,'state':st,'user':{'login':'github-actions[bot]'},'body':'- x <!-- biryani:stray claude/x s1 -->'}]
+strays('no pull request: one issue',asks)
+strays('a script that stopped halfway',lambda l,b:'biryani:stray auto/idea-x s1' in b,ref='auto/idea-x')
+strays('saved just now: wait',lambda l,b:not b,age=600)
+strays('with code: not its business',lambda l,b:not b,changed=BLOG+['src/a'])
+strays('nothing new in it',lambda l,b:not b,changed=[])
+strays("the loop's own branches",lambda l,b:not b and 'compare' not in l,ref='auto/run-9')
+strays('no history in common',lambda l,b:not b,cmp=0)
+strays('closed pull request: decided',lambda l,b:not b,prs=pr5(state='closed'))
+strays('more added after a closed one',asks,prs=pr5(state='closed',sha='old'))
+strays('open, wrong name, was a draft',lambda l,b:not b and 'issues/5/assignees' in l,prs=pr5())
+strays('open draft is left alone',lambda l,b:not b and 'assignees' not in l,prs=pr5(draft=True))
+strays('said already',lambda l,b:not b and 'PATCH' not in l,issues=said_('open'))
+strays('closed by you: not again',lambda l,b:not b,issues=said_('closed'))
+strays('sorted out: closes the issue',lambda l,b:not b and 'PATCH' in l and 'issues/7' in l,issues=said_('open'),prs=pr5(ref='claude/x',state='closed'))
+strays('paused',lambda l,b:l=='',env={'PAUSED':'true'})
+draft_=lambda ref:[{**P()[0],'draft':True,'head':{**P()[0]['head'],'ref':ref}}]
+pick('an idea held back as a draft does not stop the loop',lambda r,o,l,t:o[0]=='mode=new',prs=draft_('auto/idea-x'))
+pick('a draft of its own still does',noclaude,prs=draft_('auto/run-1'))
+pick('idea marked as ready: review restarts',lambda r,o,l,t:o==['mode=review','run=42'],prs=[{**P()[0],'head':{**P()[0]['head'],'ref':'auto/idea-x'}}],chk=[{'name':'loop / review','conclusion':'failure'}])
+tell('names: the lists and the workflows agree',"!startsWith(github.head_ref, 'auto/run-') && !startsWith(github.head_ref, 'auto/triage-')" in open(ROOT+'/.github/workflows/review.yml').read() and 'CHAT_KINDS=(idea)' in open(ROOT+'/scripts/branch-names.sh').read())
 print(f'{sum(map(bool,res))} of {len(res)} cases passed'); sys.exit(not all(res))

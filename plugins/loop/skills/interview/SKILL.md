@@ -91,14 +91,21 @@ for made-up ones that show the same thing.
 
 ## 5. Hand it over
 
-1. `git fetch`, and start a branch named `auto/idea-<slug>` from the latest `origin/main`.
-   The loop looks for that name. Pick IDs and plan numbers only now, because the loop may
-   have used some since you started.
-2. Run the project's tests if the backlog has any and you can. Commit and push.
-3. Open a pull request against `main`. The loop reviews it, merges it and starts building.
-   **Never merge it or push to `main` yourself.**
-4. If you can't use that branch name, use one you can, and tell the user they need to
-   merge that pull request themselves.
+1. `git fetch origin main`, and make the change on top of the latest `origin/main`. Pick IDs
+   and plan numbers only now, because the loop may have used some since you started.
+2. Run the project's tests if the backlog has any and you can.
+3. Write the commit message and the pull request's text to two files outside the project,
+   then run this inside the project. TOPIC is a few plain words, such as `calendar-rows`:
+
+   `/tmp/biryani/scripts/save-idea.sh TOPIC COMMIT_MESSAGE_FILE PULL_REQUEST_TEXT_FILE`
+
+   It names the branch, pushes it and opens the pull request. The loop reviews it, merges it
+   and starts building. **Never pick a branch name, open the pull request, merge it or push
+   to `main` yourself.** If the user wants to hold it back for now, put `--draft` first: the
+   loop leaves it alone until they mark the pull request as ready.
+4. It's saved once the script prints `SAVED:` and a link. Give the user that link. If it says
+   what to change, change it and run it again. If it still can't save, tell the user plainly
+   that the idea exists only in this chat, and what the script said.
 
 End with one or two sentences: what was added, and what happens next. Then ask if there
 is another idea.

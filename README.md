@@ -40,6 +40,18 @@ Set them at the top for all projects, or under `projects` for one:
 }
 ```
 
+## Requirements
+
+- **GitHub:** the project is a repo there, with `main` as its default branch, and Actions on.
+- **A Claude subscription.** The loop runs on it.
+- **The [Claude GitHub App](https://github.com/apps/claude)** on the project's repo.
+- **Claude Code in the cloud, connected to your GitHub.** "Talk through an idea" opens a
+  chat at [claude.ai/code](https://claude.ai/code) with both the project and Biryani in it, and
+  the chat saves the idea to GitHub. [Connect your account](https://claude.ai/connect-github)
+  and check that you can pick the project's repo there. The rest of the loop, and the
+  feedback form, work without this.
+- **Something that is always on**, such as a home server, for [the timer](#the-timer).
+
 ## Add it to a project
 
 1. Install the [Claude GitHub App](https://github.com/apps/claude) on the repo.
