@@ -5,7 +5,10 @@
 # loop:ship skill.
 set -euo pipefail
 base=$(git merge-base origin/main HEAD)
-asked=$(git show "$base:docs/BACKLOG.md" | awk -F'|' '
+backlog="$(dirname "${BASH_SOURCE[0]:-$0}")/backlog.py"
+if [[ ! -x "$backlog" ]]; then backlog="$BIRYANI/scripts/backlog.py"; fi
+now=$("$backlog" table) # as this branch leaves it, whether that is one table or a file per item
+asked=$("$backlog" table "$base" | awk -F'|' '
   /^## / { open = ($0 == "## Open") }
   open && /^\| B-/ {
     for (i = 1; i <= NF; i++) gsub(/^ +| +$/, "", $i)
@@ -13,7 +16,7 @@ asked=$(git show "$base:docs/BACKLOG.md" | awk -F'|' '
   }')
 problems=
 for id in $asked; do
-  if ! sed -n '/^## Done$/,$p' docs/BACKLOG.md | grep "^| $id |" | grep -q '✅'; then continue; fi
+  if ! sed -n '/^## Done$/,$p' <<< "$now" | grep "^| $id |" | grep -q '✅'; then continue; fi
   file="docs/uat/$id.md"
   if [[ ! -s "$file" ]]; then problems+="- $file is missing. $id is marked \"ask\", so it needs a UAT."$'\n'; continue; fi
   problems+=$(tr -d '\r' < "$file" | awk -v file="$file" '

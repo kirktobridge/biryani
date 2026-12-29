@@ -124,6 +124,22 @@ jobs:
           PAUSED: ${{ steps.settings.outputs.paused }}
           VERSION_SHA: ${{ job.workflow_sha }}
         run: $BIRYANI/scripts/sync.sh
+      - name: Make sure the backlog adds up
+        id: tidy
+        timeout-minutes: 3
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PAUSED: ${{ steps.settings.outputs.paused }}
+        run: $BIRYANI/scripts/tidy.sh
+      - name: Ask what came up while doing that
+        if: steps.tidy.outputs.sha != ''
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MERGED: ${{ steps.tidy.outputs.sha }}
+          SITE: ${{ steps.settings.outputs.site }}
+          NOTE: ${{ steps.settings.outputs.note }}
+        run: $BIRYANI/scripts/ask-user.sh
       # Never a reason to stop building either.
       - name: Look for backlog changes the loop can't see
         continue-on-error: true
@@ -292,7 +308,7 @@ jobs:
             point against the code and the backlog: skip what is done or no longer
             applies, and merge what overlaps with an open item into it.
 
-            Read all of it, then sort it into docs/BACKLOG.md with the loop:backlog skill.
+            Read all of it, then sort it into the backlog with the loop:backlog skill.
             Nobody is watching, so don't ask here: put what only the user can decide
             under "Needs you", and they are asked as soon as your change merges. If they
             answered a question that was there, record the answer in the item's plan or

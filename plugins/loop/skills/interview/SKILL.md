@@ -8,7 +8,8 @@ description: Talk an idea through with the user in a live chat until an unattend
 The user has an idea. Someone who can't ask them anything will build it. Find out what
 that person needs, quickly, and write it down where they will find it.
 
-You don't build anything here. Change only `docs/BACKLOG.md` and `docs/plans/`.
+You don't build anything here. Change only the backlog and `docs/plans/`. The backlog skill
+(`../backlog/SKILL.md`) says whether that is one table or a file per item.
 
 ## 1. Read before you ask
 
@@ -92,6 +93,9 @@ missing, tell the user what it is and what allowing it means, and offer a separa
 request for it that they merge. Until then, say so in the first item that needs it, under
 **Needs you**.
 
+**Write down what depends on what**, if the project keeps one file per item: between the new
+items, and on every open item they need. Say it in the playback too, in plain words.
+
 Anything with rules or choices gets a plan in `docs/plans/`:
 
 ```markdown
@@ -110,7 +114,8 @@ for made-up ones that show the same thing.
 ## 5. Hand it over
 
 1. `git fetch origin main`, and make the change on top of the latest `origin/main`. Pick IDs
-   and plan numbers only now, because the loop may have used some since you started.
+   and plan numbers only now, because the loop may have used some since you started. With one
+   file per item you pick none: a script gives them out when it's merged.
 2. Run the project's tests if the backlog has any and you can.
 3. Write the commit message and the pull request's text to two files outside the project,
    then run this inside the project. TOPIC is a few plain words, such as `calendar-rows`:

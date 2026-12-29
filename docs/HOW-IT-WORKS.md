@@ -148,6 +148,7 @@ that does becomes `v2`, and projects on `v1` keep running as they are.
 - The default branch is `main`, and the backlog is `docs/BACKLOG.md`, in the format of
   [the template](../templates/docs/BACKLOG.md). [check-backlog.py](../scripts/check-backlog.py)
   checks that when a chat saves something, when feedback is sorted and before each review.
+- `docs/backlog/`, if the project keeps [one file per item](#one-file-per-item).
 - The project's checks are a job named `checks`.
 - `auto/…` branches belong to the loop. The kinds are listed in
   [branch-names.sh](../scripts/branch-names.sh): `auto/run-…`, `auto/triage-…` and
@@ -170,6 +171,27 @@ that:
 - **To hold a change back**, make its pull request a draft. When you mark it as ready, the
   next run has it reviewed.
 - What a chat never sent to GitHub, nothing can find.
+
+## One file per item
+
+Off, unless a project has `"backlog": "files"` in `.github/biryani.json`. Then every item is a file
+of its own in `docs/backlog/`, and [backlog.py](../scripts/backlog.py) writes `docs/BACKLOG.md` from
+them, in the format it always had. That is why everything that reads the page keeps working.
+
+| What | How |
+|---|---|
+| **Turning it on or off** | The next run without open work converts it, in one commit. It changes nothing unless the new page says exactly what the old one said |
+| **Numbers** | A new item is `new-some-words.md` until it's merged. Then a script gives it the next number, and a comment on the pull request says which. Numbers are never used twice |
+| **The order** | `docs/backlog/ORDER.md` is yours: it goes first, from top to bottom. After that come fixes, then what the most others wait for, then small before large. What an item needs always goes before it |
+| **Dependencies** | Written down under `depends_on`. An item can't be built before what it needs, and items can't wait for each other in a circle |
+| **Dropping something that another item needs** | A chat refuses and asks you. If nobody is there, the other item waits with a question for you |
+| **An item or its plan changes while it's being built** | It isn't merged as it was. It goes back to Claude, or to you if it was put on hold |
+| **Someone merges by hand** | The next run tidies up. If the backlog doesn't add up, runs fail and say why, and after two you get an issue |
+
+What no script can see: a dependency that nobody wrote down, and the same idea in other words.
+
+**To go back to an older version of Biryani**, take the setting out first and wait for one run, so
+that the page is a plain table again. Then press Release.
 
 ## Good to know
 

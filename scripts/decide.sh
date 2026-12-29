@@ -182,6 +182,8 @@ if [[ -n "$playtest" && -z "$ITEM" ]]; then
     # Leave out what a question issue is already asking.
     asked=$(jq -r '.[] | select(.state == "open" and any(.labels[]; .name == "question")) | .body // ""' <<< "$playtests")
     while IFS=$'\t' read -r id rest; do
+      # "After B-5" is an item that waits for another one, not for you.
+      if [[ "$rest" =~ $'\t'After\ B-[0-9,\ B-]+$ ]]; then continue; fi
       if ! grep -qw -- "$id" <<< "$asked"; then printf '%s\t%s\n' "$id" "$rest"; fi
     done < "$RUNNER_TEMP/open.tsv" > "$RUNNER_TEMP/waiting.tsv"
     mv "$RUNNER_TEMP/waiting.tsv" "$RUNNER_TEMP/open.tsv"

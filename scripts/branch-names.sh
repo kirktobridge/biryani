@@ -13,5 +13,5 @@ kind_of() {
 is_chat_kind() { [[ -n "$1" && " ${CHAT_KINDS[*]} " == *" $1 "* ]]; }
 
 # Reads file names, one per line. What a chat may change without the owner merging it.
-not_backlog() { grep -vE '^docs/(BACKLOG\.md|plans/.+)$' || true; }
-in_backlog() { grep -E '^docs/(BACKLOG\.md|plans/.+)$' || true; }
+not_backlog() { grep -vE '^docs/(BACKLOG\.md|backlog/.+|plans/.+)$' || true; }
+in_backlog() { grep -E '^docs/(BACKLOG\.md|backlog/.+|plans/.+)$' || true; }

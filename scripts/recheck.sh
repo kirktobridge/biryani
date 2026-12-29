@@ -5,8 +5,11 @@
 set -euo pipefail
 settings="$RUNNER_TEMP/settings.json"
 jq -r '(.setup // [])[]' "$settings" > "$RUNNER_TEMP/setup.sh"
-jq -r '.checks[]' "$settings" > "$RUNNER_TEMP/checks.sh"
-if [[ ! -s "$RUNNER_TEMP/checks.sh" ]]; then echo '::error::"checks" in .github/biryani.json is empty.'; exit 1; fi
+jq -r '(.checks // [])[]' "$settings" > "$RUNNER_TEMP/checks.sh"
+if [[ ! -s "$RUNNER_TEMP/checks.sh" ]]; then
+  echo '::warning::.github/biryani.json has no list of "checks", so this lands without checking again.'
+  export UNTESTED=ok
+fi
 
 tested=
 for _ in 1 2 3; do
@@ -16,8 +19,9 @@ for _ in 1 2 3; do
     0) MERGED=$commit "$BIRYANI/scripts/landed.sh"
       echo "Checked #$PR again together with the newest main, and merged it." | tee -a "$GITHUB_STEP_SUMMARY"
       echo carry_on=yes >> "$GITHUB_OUTPUT"; exit 0 ;;
-    2) "$BIRYANI/scripts/send-back.sh" 'It conflicts with what landed on `main` in the meantime.'
+    2) "$BIRYANI/scripts/send-back.sh" "It passed, but it can't be merged like this. $(cat "$RUNNER_TEMP/why.txt")"
       echo carry_on=yes >> "$GITHUB_OUTPUT"; exit 0 ;;
+    4) "$BIRYANI/scripts/on-hold.sh"; exit 0 ;;
     3) ;;
     *) echo "::error::Could not merge #$PR."; exit 1 ;;
   esac

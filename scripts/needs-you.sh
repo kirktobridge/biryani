@@ -8,4 +8,4 @@ gh api "$repo/issues/$1/labels" -f 'labels[]=needs-you' --silent
 gh api "$repo/issues/$1/assignees" -f "assignees[]=$GITHUB_REPOSITORY_OWNER" --silent
 gh api "$repo/issues/$1/comments" --silent -f body="@$GITHUB_REPOSITORY_OWNER, this needs you, and nothing else gets built until then. $2
 
-To have Claude try again, remove the \`needs-you\` label. To drop it, close this pull request."
+To have it tried again, remove the \`needs-you\` label. To drop it, close this pull request."

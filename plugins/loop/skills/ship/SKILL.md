@@ -5,7 +5,7 @@ description: Deliver a backlog item end-to-end — plan, build, verify, close ou
 
 # Shipping a backlog item
 
-The full delivery loop for one item from `docs/BACKLOG.md`. Keep the order, and
+The full delivery loop for one item from the backlog. Keep the order, and
 don't skip the close-out: it keeps the backlog truthful across sessions.
 
 The project's own CLAUDE.md, docs and skills say how to work in this project. Where
@@ -14,7 +14,7 @@ runs" section below, which always wins there.
 
 ## 1. Scope
 
-Read the backlog row and, if it links one, its plan in `docs/plans/`. Restate in two
+Read the backlog row (or `docs/backlog/<ID>.md`, if the project has one file per item) and, if it links one, its plan in `docs/plans/`. Restate in two
 or three sentences what will be built and what's out of scope, then go ahead. If the
 item depends on one that hasn't shipped, stop and say so instead of quietly building
 that too.
@@ -72,6 +72,8 @@ path.
 ## 5. Close out the docs
 
 - **docs/BACKLOG.md:** move the row to **Done** with `✅ YYYY-MM-DD`.
+  If `docs/backlog/ORDER.md` exists, set `status: done` in `docs/backlog/<ID>.md` instead, and
+  leave `docs/BACKLOG.md` alone: a script writes it.
 - **The plan:** record what shipped, any deviations, and what remains.
 - **A journal, changelog or architecture doc:** update it if the project keeps one and
   its rules call for it.
@@ -100,7 +102,7 @@ above, or in the project's docs, that differs.
   adds a view they don't show, add it to them.
 - **Don't touch `.github/` or `.claude/`.**
 - If the item can't be built without a decision from the user, don't guess. Put the
-  question in its **Needs you** cell, so later runs skip it and the user is asked, and
+  question in its **Needs you** cell (`needs_you` in its file), so later runs skip it and the user is asked, and
   open the pull request with only that change.
 - **Pull request body:** what changes for the user, how you verified it, any deviations
   from the plan, and what you're least sure of.
