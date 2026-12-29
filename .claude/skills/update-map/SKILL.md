@@ -39,8 +39,8 @@ something to show for it.
   `GROUPS`, and a status.
 - **Statuses** are in `docs/map/status.js`. "working" only once it has been seen for real,
   and `docs/ROADMAP.md` should agree. New things start as "built".
-- `docs/loop_diagram.py` draws the simpler picture in the README. Change it too if a box on
-  the main map was added, removed or renamed. Then run it, and commit the SVGs.
+- Run `node docs/map/export.js` and commit the SVGs. The README's picture is an export of the
+  map, so there is nothing to draw there.
 
 ## 3. Look at it
 

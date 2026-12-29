@@ -28,8 +28,8 @@ as often as `every` in `policy.json` says.
   changes that never got a pull request, and holding one back as a draft
 - Going back with the Release button, and Release refusing a version that doesn't fit
 - The one issue when a project is behind
-- Keeping [the map](map) up to date: the hook that stops a push, and Claude being started on
-  a pull request that has no stamp
+- Claude being started on a pull request that has no stamp for [the map](map). The hook that
+  stops a push was seen working on 2026-12-29
 - Sorting out a clash with `main`: a script now merges `main` before Claude starts. Before
   that Claude was told to, but wasn't allowed to, so every clash ended up with the owner
   ([Scheddy #76](https://github.com/kirktobridge/scheddy/pull/76))

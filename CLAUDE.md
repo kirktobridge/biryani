@@ -38,8 +38,8 @@ changing anything:
 - **The map** in `docs/map/` shows the owner how all this works, in plain steps. Changed
   anything but docs or tests? Use the `update-map` skill before you push. A hook stops the
   push otherwise, and `map.yml` checks it again on the pull request.
-- `node tests/test_map.js` checks that the map draws. `python3 docs/loop_diagram.py` redraws
-  the README's picture. Commit the SVGs, and look at them.
+- `node tests/test_map.js` checks that the map draws. `node docs/map/export.js` saves it as the
+  README's picture. Never edit those SVGs. The tests fail if they're behind the map.
 - A box is only "working" once it has been seen for real. That's set in `docs/map/status.js`.
 
 ## Gotchas

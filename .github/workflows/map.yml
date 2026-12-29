@@ -109,7 +109,7 @@ jobs:
           claude_args: |
             --model opus
             --max-turns 60
-            --allowedTools "Read,Grep,Glob,Edit(docs/**),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git add docs:*),Bash(git commit:*),Bash(git push origin HEAD),Bash(node tests/test_map.js),Bash(python3 docs/loop_diagram.py),Bash(python3 .claude/skills/update-map/map-check.py:*)"
+            --allowedTools "Read,Grep,Glob,Edit(docs/**),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git add docs:*),Bash(git commit:*),Bash(git push origin HEAD),Bash(node tests/test_map.js),Bash(node docs/map/export.js),Bash(python3 .claude/skills/update-map/map-check.py:*)"
             --disallowedTools "Bash(git push --force:*),Bash(git push -f:*)"
       - name: Is it done?
         run: |

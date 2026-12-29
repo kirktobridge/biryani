@@ -31,4 +31,4 @@ jobs:
       - name: Check that the map draws
         run: node tests/test_map.js
       - name: Check that the README's picture is up to date
-        run: python3 docs/loop_diagram.py && git diff --exit-code docs
+        run: node docs/map/export.js && git diff --exit-code docs
