@@ -95,7 +95,7 @@ pick:{up:'loop',title:'What needs doing?',intro:'A plain script asks these in or
  q2:[0,1,'if','Claude\'s pull\nrequest open?','','script','Only one at a time, so nothing piles up. An idea you are holding back as a draft does not count.'],
  st:[1,1,'if','How is\nit doing?','','script','It looks at the checks, the review and whether it conflicts with main.'],
  fix:[2,1,'process','Fix it','','claude','For failed checks, a review that asked for changes, a conflict, or a fix that was cut short. After four rounds it is yours.'],
- re:[2,2,'process','Restart the review','','script','A review that never finished, for example because usage ran out, only needs starting again. The review itself does use Claude.'],
+ re:[2,2,'process','Restart checks\nor review','','script','Checks or a review that never finished, for example because usage ran out, only need starting again. The review itself does use Claude.'],
  w:[1,2,'end','Stop','wait for it','script','Nothing new starts until this one is settled.'],
  q3:[0,3,'if','Playtest\nunder way?','','script','The app holds still while you test, for up to 24 hours.'],
  s3:[1,3,'end','Stop','','script','Building goes on when you close the playtest.'],
@@ -175,11 +175,11 @@ merge:{up:'loop',title:'Merge',intro:'A plain script merges what passed. Anythin
  edges:['i.r>au.l','au.r>ru.l|yes','au.b>h.t|no','ru.b-50>h.t+40@r.5|yes','ru.b>g.t|no','g.l>h.r|no','g.b>d.t|yes','d.b>s.t@r2.5','d.b>u.t@r2.5','d.b>n.t']},
 stuck:{up:'loop',title:'Stuck',intro:'Three ways the loop gives up instead of burning usage. Each one ends with you being notified.',file:D,
  nodes:{
- a:[0,0,'if','4 rounds on one\npull request?','','script','It also stops when Claude looked at a pull request and changed nothing.'],
+ a:[0,0,'if','4 rounds on one\npull request?','','script','It also stops when Claude looked at a pull request and changed nothing, or when its checks never started. Removing the label gives it four new rounds.'],
  b:[1,0,'if','6 runs on\none item?','','script','The work so far stays on its branch.'],
  c:[2,0,'if','2 failures\nin a row?','','script','After the first failure it just tries again. Running out of usage does not count.','scripts/remember-failure.sh'],
  m:[1,1,'process','Label it\n"needs-you"','','script','The label is what holds the loop back.'],
- y:[1,2,'doc','Assigned to you','GitHub notifies you','script','The pull request or issue says what happened.'],
+ y:[1,2,'doc','Assigned to you','GitHub notifies you','script','A comment on the pull request or issue says what happened.'],
  f:[1,3,'io','You clear it','','you','Remove the label from a pull request, or close the issue. For an item that takes too long, start a run by hand, or delete its branch to drop it.'],x:to(1,4,'What needs doing?')
  },go:{x:'pick'},
  edges:['a.b>m.t|yes','b.b>m.t|yes','c.b>m.t|yes','m.b>y.t','y.b>f.t','f.b>x.t']},

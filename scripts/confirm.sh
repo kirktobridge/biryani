@@ -2,6 +2,11 @@
 # Checks that Claude really did what this run was for, and fails the run if not.
 set -e
 repo="repos/$GITHUB_REPOSITORY"
+# Claude's output is hidden, so this is the only trace of a refused command.
+refused() {
+  jq -r '.. | .permission_denials? // empty | .[] | .tool_input.command // empty | gsub("\\s+"; " ") | "Refused: \(.[:200])"' \
+    "$RUNNER_TEMP/claude-execution-output.json" 2> /dev/null || true
+}
 case "$MODE" in
   new|resume)
     url=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$BRANCH" --state all --json url --jq '.[0].url // empty')
@@ -13,6 +18,7 @@ case "$MODE" in
       echo "::notice::Not finished yet. The work is saved on $BRANCH and the next run carries on."
     fi ;;
   fix)
+    refused
     # Asks the branch itself. For a few seconds after a push, the pull request can still
     # name the old commit, and a finished fix was once called "changed nothing" that way.
     # If git can't tell, the run fails, because a wrong label stops the whole loop.
@@ -21,9 +27,7 @@ case "$MODE" in
       ls-remote "https://github.com/$GITHUB_REPOSITORY.git" "refs/heads/$BRANCH")
     if [[ "${now%%[[:space:]]*}" == "$OLD_SHA" ]]; then
       if [[ "$FIX_RESULT" != success ]]; then echo '::error::Claude was cut off before it changed anything.'; exit 1; fi
-      gh label create needs-you --repo "$GITHUB_REPOSITORY" --force --color d93f0b --description "Claude is stuck on this"
-      gh api "$repo/issues/$PR/labels" -f 'labels[]=needs-you' --silent
-      gh api "$repo/issues/$PR/assignees" -f "assignees[]=$GITHUB_REPOSITORY_OWNER" --silent
+      "$BIRYANI/scripts/needs-you.sh" "$PR" 'Claude looked at what was wrong and changed nothing.'
       echo "::warning::Claude changed nothing on #$PR, so it's yours now."
     fi ;;
   triage)
@@ -36,9 +40,7 @@ case "$MODE" in
     left=$(git diff --name-only "$START" -- docs; git ls-files --others --exclude-standard -- docs)
     if [[ -z "$url" && ( "$said" == 0 || -n "$left" ) ]]; then
       echo "::error::The feedback in #$ISSUE was not saved, so it will be sorted again."
-      # Claude's output is hidden, so this is the only trace of a refused command.
-      jq -r '.. | .permission_denials? // empty | .[] | .tool_input.command // empty | gsub("\\s+"; " ") | "Refused: \(.[:200])"' \
-        "$RUNNER_TEMP/claude-execution-output.json" 2> /dev/null || true
+      refused
       exit 1
     fi
     if [[ "$said" == 0 ]]; then

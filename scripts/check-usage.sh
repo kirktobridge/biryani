@@ -19,8 +19,10 @@ if [[ -n "$skip" ]]; then
   MODE=stop
 fi
 if [[ "$MODE" == review ]]; then
-  gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$REVIEW_RUN/rerun-failed-jobs" --silent
-  echo 'Restarted a review that was cut off.' | tee -a "$GITHUB_STEP_SUMMARY"
+  # After a cancel there may be no failed jobs to pick out. Then run all of it again.
+  gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$REVIEW_RUN/rerun-failed-jobs" --silent ||
+    gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$REVIEW_RUN/rerun" --silent
+  echo 'Restarted checks or a review that were cut off.' | tee -a "$GITHUB_STEP_SUMMARY"
   MODE=stop
 fi
 echo "mode=$MODE" >> "$GITHUB_OUTPUT"

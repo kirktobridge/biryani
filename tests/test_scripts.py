@@ -49,8 +49,8 @@ def run(code,name,get=(),env={},refuse=False,want=None):
     ok=want(r,out,open(t+'/log').read(),t); print('ok  ' if ok else 'FAIL',name,out,r.stdout.strip()[-110:].replace('\n',' / '),'' if ok else r.stderr)
     return ok
 S=script('decide'); res=[]
-def pick(name,want,held=0,stuck=[],wip=[],wipprs=[],shifts=[],prc=[],attempt=1,prs=[],info=None,chk=[],rounds=1,issues=[],one={},com=[],bl=BL,closed=[],**k):
-    g=[('pulls?state=open',prs),('pulls?state=closed',closed),('pulls/5/commits',[{'sha':a,'commit':{'message':b}} for a,b in prc]),('state=all&head',wipprs),('matching-refs',wip),('compare/',{'commits':[{'commit':{'message':m}} for m in shifts]}),('head_sha=',{'workflow_runs':[{'id':42,'run_attempt':attempt}]}),('pulls/5',info or (prs[0] if prs else {})),('check-runs',{'check_runs':chk}),('pr.yml/runs',{'workflow_runs':[{'conclusion':'failure'}]*rounds+[{'conclusion':'action_required'}]*held}),('needs-you&state',stuck),('issues?labels',issues),('/comments',com),('issues/',one),('contents/',bl)]
+def pick(name,want,held=0,stuck=[],wip=[],wipprs=[],shifts=[],prc=[],attempt=1,latest=('completed','failure'),events=[],runs=None,prs=[],info=None,chk=[],rounds=1,issues=[],one={},com=[],bl=BL,closed=[],**k):
+    g=[('pulls?state=open',prs),('pulls?state=closed',closed),('pulls/5/commits',[{'sha':a,'commit':{'message':b}} for a,b in prc]),('state=all&head',wipprs),('matching-refs',wip),('compare/',{'commits':[{'commit':{'message':m}} for m in shifts]}),('head_sha=',{'workflow_runs':[{'id':42,'run_attempt':attempt,'status':latest[0],'conclusion':latest[1]}]}),('pulls/5',info or (prs[0] if prs else {})),('check-runs',{'check_runs':chk}),('issues/5/events',events),('pr.yml/runs',{'workflow_runs':runs if runs is not None else [{'conclusion':'failure'}]*rounds+[{'conclusion':'action_required'}]*held}),('needs-you&state',stuck),('issues?labels',issues),('/comments',com),('issues/',one),('contents/',bl)]
     res.append(run(S,name,g,want=want,**k))
 bad=[{'name':'verdict','conclusion':'failure'}]
 iss=lambda st,*l:[{'number':8,'user':{'type':'Bot','login':'github-actions[bot]'},'body':'','author_association':'NONE','state':st,'created_at':'2026-12-28T00:00:00Z','labels':[{'name':x} for x in ('playtest',)+l]}]
@@ -103,6 +103,32 @@ rv=[{'name':'checks','conclusion':'success'},{'name':'review','conclusion':'fail
 pick('review cut off restarts',lambda r,o,l,t:o==['mode=review','run=42'],prs=P(),chk=rv)
 pick('review fails 4x -> fix',lambda r,o,l,t:o[0]=='mode=fix',prs=P(),chk=rv,attempt=4)
 
+# Checks that never finished, or never started, must not hold up the loop without a word.
+CH=lambda c,n='checks':[{'name':n,'conclusion':c}]
+again_=lambda r,o,l,t:o==['mode=review','run=42']
+quiet=lambda r,o,l,t:o==['mode=stop'] and 'labels[]=needs-you' not in l
+told=lambda r,o,l,t:o==['mode=stop'] and 'labels[]=needs-you' in l and 'body=@o, this needs you' in l
+OLD=[{**P()[0],'updated_at':'2020-01-01T00:00:00Z'}]
+pick('checks cancelled: restarted',again_,prs=P(),chk=CH('cancelled'),latest=('completed','cancelled'))
+pick('checks timed out: restarted',again_,prs=P(),chk=CH('timed_out'))
+pick('verdict cancelled: restarted',again_,prs=P(),chk=CH('success')+CH('cancelled','loop / verdict'))
+pick('checks cancelled, a newer run is busy: waits',quiet,prs=P(),chk=CH('cancelled')+CH(None),latest=('in_progress',None))
+pick('checks cancelled, a newer run passed: waits',quiet,prs=P(),chk=CH('cancelled')+CH('success'),latest=('completed','success'))
+pick('checks never started: says so',told,prs=OLD)
+pick('checks not started yet: waits',quiet,prs=[{**P()[0],'updated_at':'2999-01-01T00:00:00Z'}])
+pick('passed long ago, waiting for a merge: no label',quiet,prs=OLD,chk=CH('success'))
+WIP=[('s','wip: unfinished fix (run 1)')]
+pick('approved saved fix, checks busy: left alone',quiet,prs=P(),prc=WIP,chk=CH(None))
+pick('approved saved fix, checks failed: fixed',lambda r,o,l,t:o[0]=='mode=fix',prs=P(),prc=WIP,chk=CH('failure'))
+# Removing the label is a fresh start.
+RM=[{'event':'unlabeled','label':{'name':'needs-you'},'created_at':'2026-12-29T12:00:00Z'}]
+def R(*at): return [{'conclusion':'failure','created_at':a,'head_sha':'h%d'%i} for i,a in enumerate(at)]
+B4_=('2026-12-29T08:00:00Z','2026-12-29T09:00:00Z','2026-12-29T10:00:00Z','2026-12-29T11:00:00Z')
+pick('4 rounds, then the label removed: tries again',lambda r,o,l,t:o[0]=='mode=fix',prs=P(),chk=bad,runs=R(*B4_),events=RM)
+pick('4 rounds, another label removed: still stuck',told,prs=P(),chk=bad,runs=R(*B4_),events=[{**RM[0],'label':{'name':'x'}}])
+pick('4 more rounds after that: stuck again, with a comment',told,prs=P(),chk=bad,runs=R(*[a.replace('12-29','12-30') for a in B4_]),events=RM)
+pick('a saved fix and its approved run are one round',lambda r,o,l,t:o[0]=='mode=fix',prs=P(),chk=bad,prc=WIP,runs=R(*B4_[:2])+[{'conclusion':'failure','created_at':B4_[3],'head_sha':'s'}])
+
 pick('held runs are not rounds',lambda r,o,l,t:o[0]=='mode=fix',prs=P(),chk=bad,rounds=2,held=3)
 for m_,ok_ in (('08',1),('51',0),('0',0),('5;x',0)): pick('minutes '+m_,lambda r,o,l,t,ok_=ok_:(r.returncode==0)==bool(ok_),env={'MINUTES':m_})
 gb=[{'user':{'type':'Bot','login':'github-actions[bot]'},'author_association':'NONE','body':'old'},{'user':{'type':'Bot','login':'github-actions[bot]'},'author_association':'NONE','body':'ok\n<!-- follow-ups -->\n- Trash day blocks trips (#9)'}]
@@ -129,6 +155,7 @@ usage(F,'fail by limit','rejected',100,1,lambda r,o,l,t:r.returncode==0 and l=='
 usage(script('clear-failure'),'clear','allowed',1,1,lambda r,o,l,t:'state=closed' in l,[('labels=run-failed',[{'number':4}])])
 
 usage(G,'review restart','allowed',1,1,lambda r,o,l,t:o==['mode=stop'] and 'rerun-failed-jobs' in l,MODE='review',REVIEW_RUN='42')
+usage(G.replace('gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$REVIEW_RUN/rerun-failed-jobs" --silent','false'),'restart: nothing failed, so all of it','allowed',1,1,lambda r,o,l,t:o==['mode=stop'] and '/rerun --silent' in l,MODE='review',REVIEW_RUN='42')
 usage(G,'review waits for usage','allowed',90,1,lambda r,o,l,t:o==['mode=stop'] and 'rerun' not in l,MODE='review',REVIEW_RUN='42')
 SV=script('save-work'); CF=script('confirm')
 def save(name,mode,do,want,opened=0,confirm=None):
@@ -155,19 +182,25 @@ save('fix partial','fix','echo n > new',lambda r,m,f:m.startswith('wip: unfinish
 save('fix pushed','fix','echo n > new; git add -A; git commit -qm done; git push -q origin HEAD',lambda r,m,f:m=='done')
 save('fix committed not pushed','fix','echo n > new; git add -A; git commit -qm done',lambda r,m,f:m.startswith('wip: unfinished fix') and 'new' in f)
 # After a fix, the pull request can still name the old commit for a moment (Scheddy #146).
-def fixed(name,do,want,result='success',before=''):
+def fixed(name,do,want,result='success',before='',subject=None):
     d=tempfile.mkdtemp(); q=lambda c:subprocess.run(['bash','-ec',c],cwd=d,text=True,capture_output=True,check=True).stdout.strip()
     q('git init -q --bare r.git -b main; git clone -q r.git w; cd w; git config user.name a; git config user.email a@a; git switch -qc auto/run-1; echo 1 > a; git add -A; git commit -qm part1; git push -q origin HEAD')
     old=q('git -C w rev-parse HEAD'); q('cd w; '+(before or 'true')); start=q('git -C w rev-parse HEAD'); q('cd w; '+do)
     pre=f'cd {d}/w; export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=url.{d}/r.git.insteadOf GIT_CONFIG_VALUE_0=https://github.com/o/r.git;'
     e={'MODE':'fix','BRANCH':'auto/run-1','START':start,'GH_TOKEN':'t','PR':'5','OLD_SHA':old,'FIX_RESULT':result}
-    res.append(run(pre+'\n('+SV+'\n)\n'+(f'rm -rf {d}/r.git\n' if want is broken else '')+CF,name,[('pulls/5',{'head':{'sha':old}})],e,want=want))
+    res.append(run(pre+'\n('+SV+'\n)\n'+(f'rm -rf {d}/r.git\n' if want is broken else '')+CF,name,[('pulls/5',{'head':{'sha':old}})],e,want=lambda *a:want(*a) and (subject is None or q('git -C r.git log -1 --format=%s auto/run-1')==subject)))
 moved=lambda r,o,l,t:r.returncode==0 and 'needs-you' not in l and 'assignees' not in l
-stuck_=lambda r,o,l,t:r.returncode==0 and 'labels[]=needs-you' in l and 'assignees' in l
+stuck_=lambda r,o,l,t:r.returncode==0 and 'labels[]=needs-you' in l and 'assignees' in l and 'changed nothing' in l
 broken=lambda r,o,l,t:r.returncode!=0 and 'needs-you' not in l
 fixed('fix saved by the script, pull request lags: no label','echo n > new; git add -A; git commit -qm done',moved)
 fixed('fix pushed by Claude, pull request lags: no label','echo n > new; git add -A; git commit -qm done; git push -q origin HEAD',moved)
 fixed('fix: an empty commit to start the checks: no label','git commit -q --allow-empty -m again; git push -q origin HEAD',moved)
+fixed('fix: an empty commit that was not pushed is saved: no label','git commit -q --allow-empty -m again',lambda *a:moved(*a) and 'saved=yes' in a[1],subject='wip: unfinished fix (run 77)')
+fixed('fix pushed, a stray file is left out','echo n > new; git add -A; git commit -qm done; git push -q origin HEAD; echo j > stray',lambda *a:moved(*a) and a[1]==[] and 'Left out of the fix: stray' in a[0].stdout,subject='done')
+fixed('fix pushed, then cut off: the rest is saved','echo n > new; git add -A; git commit -qm part; git push -q origin HEAD; echo j > more',moved,result='failure',subject='wip: unfinished fix (run 77)')
+fixed('fix pushed, a tracked change is left: saved','echo n > new; git add -A; git commit -qm part; git push -q origin HEAD; echo 2 > a',moved,subject='wip: unfinished fix (run 77)')
+res.append(run("""echo '[{"permission_denials":[{"tool_input":{"command":"git push | tail"}}]}]' > claude-execution-output.json; git() { echo "new refs/heads/b"; }
+"""+CF,'fix: says which command was refused',[],{'MODE':'fix','PR':'5','BRANCH':'b','OLD_SHA':'old','GH_TOKEN':'t','FIX_RESULT':'success'},want=lambda r,o,l,t:r.returncode==0 and 'Refused: git push | tail' in r.stdout and 'needs-you' not in l))
 fixed('fix changed nothing: label','true',stuck_)
 fixed('fix changed nothing after main was merged in: label','true',stuck_,before='git commit -q --allow-empty -m merge')
 fixed('fix cut off before a change: fails, no label','true',lambda r,o,l,t:r.returncode==1 and 'cut off' in r.stdout and 'needs-you' not in l,result='failure')
@@ -680,16 +713,17 @@ format('a row outside the tables',IDEA+'\n## Later\n\n| B-30 | x |\n','B-30 is o
 format('no title',IDEA.replace('Trips',''),'no title')
 
 # ---- merge.sh when GitHub says no: only the backlog may be in the way ----
-def refused_merge(name,mine,main,want,shows=True,hook='',env={}):
+def refused_merge(name,mine,main,want,shows=True,hook='',env={},state='open'):
     d=tempfile.mkdtemp()
     sh(f"git init -q --bare -b main r.git; git -C r.git config uploadpack.allowAnySHA1InWant true; git clone -q r.git w 2>/dev/null; cd w; {IDENT} mkdir -p docs src; echo '{bl(A3)}' > docs/BACKLOG.md; echo 1 > src/a; git add -A; git commit -qm base; git push -q origin HEAD:main; git switch -qc auto/run-1; {mine}; git add -A; git commit -qm mine; git push -q origin HEAD; git switch -q main; {main}; git add -A; git commit -q --allow-empty -m theirs; git push -q origin main",d)
     if hook: Path(d+'/r.git/hooks/pre-receive').write_text('#!/bin/sh\n'+hook); os.chmod(d+'/r.git/hooks/pre-receive',0o755)
     q=lambda c:subprocess.run(['bash','-c',c],cwd=d+'/r.git',text=True,capture_output=True).stdout.strip()
-    res.append(run(M,'refused: '+name,[('pulls/5/files',[{'filename':'docs/BACKLOG.md'},{'filename':'src/a'}]),('pulls/5',{'title':'feat: "x" $(y)','merged':shows})],{**E,'SHA':q('git rev-parse auto/run-1'),'PROJECT_URL':d+'/r.git','GH_TOKEN':'t','BY':'x',**env},refuse=True,want=lambda r,o,l,t:want(r,o,l,q)))
+    res.append(run(M,'refused: '+name,[('pulls/5/files',[{'filename':'docs/BACKLOG.md'},{'filename':'src/a'}]),('pulls/5',{'title':'feat: "x" $(y)','merged':shows,'state':state,'draft':False,'head':{'sha':q('git rev-parse auto/run-1')}})],{**E,'SHA':q('git rev-parse auto/run-1'),'PROJECT_URL':d+'/r.git','GH_TOKEN':'t','BY':'x',**env},refuse=True,want=lambda r,o,l,t:want(r,o,l,q)))
 ONE,TWO="sed -i 's/| B-1 | a/| B-1 | a2/' docs/BACKLOG.md; echo 2 > src/a","sed -i 's/| B-2 | b/| B-2 | b2/' docs/BACKLOG.md; echo 3 > src/b"
 def onto(r,o,l,q): return r.returncode==0 and o==['sha='+q('git rev-parse main')] and 'assignees' not in l and 'a2' in q('git show main:docs/BACKLOG.md') and 'b2' in q('git show main:docs/BACKLOG.md') and q('git show main:src/a main:src/b')=='2\n3' and q('git log -1 --format=%s%n%b main').split('\n')[:2]==['Merge pull request #5 from o/auto/run-1','feat: "x" $(y)'] and q('git rev-parse main^2')==q('git rev-parse auto/run-1') and q('git log -1 --format=%s main^1')=='theirs'
 def left(r,o,l,q): return r.returncode==0 and o==[] and 'assignees' in l and 'DELETE' not in l and q('git log -1 --format=%s main')=='theirs'
 refused_merge('neighboring rows: merged by a script',ONE,TWO,lambda *a:onto(*a) and 'DELETE' in a[2])
+refused_merge('you closed it during the review: stays out of main',ONE,TWO,lambda r,o,l,q:r.returncode==0 and 'closed' in r.stderr and 'assignees' in l and 'DELETE' not in l and 'Merge pull request' not in q('git log --format=%s main'),state='closed')
 refused_merge('GitHub is slow to notice: the branch stays',ONE,TWO,lambda *a:onto(*a) and 'DELETE' not in a[2] and "doesn't show it as merged" in a[0].stdout,shows=False)
 refused_merge('code conflicts too: left for the next run',ONE,TWO.replace('src/b','src/a'),left)
 refused_merge('the same item: left for the next run',ONE,"sed -i 's/| B-1 | a/| B-1 | zz/' docs/BACKLOG.md",left)

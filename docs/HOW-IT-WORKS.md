@@ -57,8 +57,9 @@ again after a skipped turn, a failure or a cancelled run. How often it does is `
 - **Feedback at any other time:** Issues → New issue → **Idea or feedback**. It's
   sorted as soon as you submit it, and the issue closes by itself.
 - **Pull requests assigned to you** need a decision. Claude stops on a pull
-  request after four rounds, or if it can't make progress, and labels it
-  `needs-you`. Remove the label to have it try again.
+  request after four rounds, if it can't make progress, or if its checks never
+  started. It labels it `needs-you` and says why in a comment. Remove the label to
+  give it four new rounds.
 
 ### UAT or playtest?
 

@@ -21,11 +21,17 @@ if [[ -f "$RUNNER_TEMP/clash" ]] && git rev-parse --quiet --verify MERGE_HEAD > 
 fi
 note="Saved automatically because the run ended first. The commits before this say what's done."
 if [[ -n "$(git ls-files --unmerged)" ]]; then note="$note Cut off while merging: some files still have conflict markers."; fi
-g add -A
 remote=$(g ls-remote "$url" "refs/heads/$BRANCH" | cut -f1)
+# A finished, pushed fix. Saving a stray file on top would make GitHub hold its checks.
+if [[ "$MODE" == fix && "${FIX_RESULT:-}" == success && "$remote" == "$(git rev-parse HEAD)" && "$remote" != "$START" ]] &&
+  git diff --quiet HEAD && [[ -n "$(git ls-files --others --exclude-standard)" ]]; then
+  echo "::warning::Left out of the fix: $(git ls-files --others --exclude-standard | head -5 | paste -sd ' ')"; exit 0
+fi
+g add -A
 if g diff --cached --quiet; then
   if [[ "$MODE" == fix && "$remote" == "$(git rev-parse HEAD)" ]]; then echo 'Everything is pushed.'; exit 0; fi
-  if git diff --quiet "$START" HEAD; then echo 'Nothing new to save.'; exit 0; fi
+  # In a fix, an empty commit counts: Claude makes one to start the checks again.
+  if git diff --quiet "$START" HEAD && [[ "$MODE" != fix || "$(git rev-parse HEAD)" == "$START" ]]; then echo 'Nothing new to save.'; exit 0; fi
 fi
 g commit --quiet --no-verify --allow-empty -m "$message" -m "$note"
 if ! g push "$url" "HEAD:refs/heads/$BRANCH"; then
