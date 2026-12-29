@@ -154,6 +154,24 @@ save('finished with pr','new','echo n > new',lambda r,m,f:m=='none',opened=1)
 save('fix partial','fix','echo n > new',lambda r,m,f:m.startswith('wip: unfinished fix') and 'new' in f)
 save('fix pushed','fix','echo n > new; git add -A; git commit -qm done; git push -q origin HEAD',lambda r,m,f:m=='done')
 save('fix committed not pushed','fix','echo n > new; git add -A; git commit -qm done',lambda r,m,f:m.startswith('wip: unfinished fix') and 'new' in f)
+# After a fix, the pull request can still name the old commit for a moment (Scheddy #146).
+def fixed(name,do,want,result='success',before=''):
+    d=tempfile.mkdtemp(); q=lambda c:subprocess.run(['bash','-ec',c],cwd=d,text=True,capture_output=True,check=True).stdout.strip()
+    q('git init -q --bare r.git -b main; git clone -q r.git w; cd w; git config user.name a; git config user.email a@a; git switch -qc auto/run-1; echo 1 > a; git add -A; git commit -qm part1; git push -q origin HEAD')
+    old=q('git -C w rev-parse HEAD'); q('cd w; '+(before or 'true')); start=q('git -C w rev-parse HEAD'); q('cd w; '+do)
+    pre=f'cd {d}/w; export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=url.{d}/r.git.insteadOf GIT_CONFIG_VALUE_0=https://github.com/o/r.git;'
+    e={'MODE':'fix','BRANCH':'auto/run-1','START':start,'GH_TOKEN':'t','PR':'5','OLD_SHA':old,'FIX_RESULT':result}
+    res.append(run(pre+'\n('+SV+'\n)\n'+(f'rm -rf {d}/r.git\n' if want is broken else '')+CF,name,[('pulls/5',{'head':{'sha':old}})],e,want=want))
+moved=lambda r,o,l,t:r.returncode==0 and 'needs-you' not in l and 'assignees' not in l
+stuck_=lambda r,o,l,t:r.returncode==0 and 'labels[]=needs-you' in l and 'assignees' in l
+broken=lambda r,o,l,t:r.returncode!=0 and 'needs-you' not in l
+fixed('fix saved by the script, pull request lags: no label','echo n > new; git add -A; git commit -qm done',moved)
+fixed('fix pushed by Claude, pull request lags: no label','echo n > new; git add -A; git commit -qm done; git push -q origin HEAD',moved)
+fixed('fix: an empty commit to start the checks: no label','git commit -q --allow-empty -m again; git push -q origin HEAD',moved)
+fixed('fix changed nothing: label','true',stuck_)
+fixed('fix changed nothing after main was merged in: label','true',stuck_,before='git commit -q --allow-empty -m merge')
+fixed('fix cut off before a change: fails, no label','true',lambda r,o,l,t:r.returncode==1 and 'cut off' in r.stdout and 'needs-you' not in l,result='failure')
+fixed('fix: git can\'t tell: fails, no label','echo n > new',broken)
 save('cut off mid-merge','resume','git switch -q main; echo 2 > a; git commit -qam m; git switch -q auto/run-1; echo 3 > a; echo k > keep; git add -A; git commit -qm mine; git merge main >/dev/null || true',lambda r,m,f:eos(r,m,f) and 'keep' in f)
 save('rewrote pushed history','resume','echo n > new; git add -A; git commit -q --amend -m re',lambda r,m,f:r.returncode==1 and m=='part1' and 'auto/saved-77' in r.stdout+r.stderr)
 

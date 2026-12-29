@@ -13,7 +13,13 @@ case "$MODE" in
       echo "::notice::Not finished yet. The work is saved on $BRANCH and the next run carries on."
     fi ;;
   fix)
-    if [[ "$(gh api "$repo/pulls/$PR" --jq .head.sha)" == "$OLD_SHA" ]]; then
+    # Asks the branch itself. For a few seconds after a push, the pull request can still
+    # name the old commit, and a finished fix was once called "changed nothing" that way.
+    # If git can't tell, the run fails, because a wrong label stops the whole loop.
+    now=$(git -c core.hooksPath=/dev/null -c http.https://github.com/.extraheader= -c credential.helper= \
+      -c credential.helper='!f() { echo username=x-access-token; echo "password=$GH_TOKEN"; }; f' \
+      ls-remote "https://github.com/$GITHUB_REPOSITORY.git" "refs/heads/$BRANCH")
+    if [[ "${now%%[[:space:]]*}" == "$OLD_SHA" ]]; then
       if [[ "$FIX_RESULT" != success ]]; then echo '::error::Claude was cut off before it changed anything.'; exit 1; fi
       gh label create needs-you --repo "$GITHUB_REPOSITORY" --force --color d93f0b --description "Claude is stuck on this"
       gh api "$repo/issues/$PR/labels" -f 'labels[]=needs-you' --silent
