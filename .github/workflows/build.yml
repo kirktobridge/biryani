@@ -124,6 +124,14 @@ jobs:
           PAUSED: ${{ steps.settings.outputs.paused }}
           VERSION_SHA: ${{ job.workflow_sha }}
         run: $BIRYANI/scripts/sync.sh
+      # Never a reason to stop building either.
+      - name: Look for backlog changes the loop can't see
+        continue-on-error: true
+        timeout-minutes: 3
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PAUSED: ${{ steps.settings.outputs.paused }}
+        run: $BIRYANI/scripts/find-strays.sh
       - name: Decide what to do
         id: pick
         env:

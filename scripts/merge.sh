@@ -2,6 +2,7 @@
 # Merges a pull request that passed, or hands it to you.
 set -e
 repo="repos/$GITHUB_REPOSITORY"
+source "$BIRYANI/scripts/branch-names.sh"
 hand_over() {
   echo "::notice::$1"
   # Being assigned is what sends you the notification.
@@ -14,8 +15,10 @@ files=$(gh api --paginate "$repo/pulls/$PR/files?per_page=100" --jq '.[] | .file
 if grep -qE '(^|/)(\.github|\.claude)/|(^|/)CLAUDE\.md$|^docs/AUTOMATION\.md$' <<< "$files"; then
   hand_over "This changes Claude's instructions or automation, so you decide."
 fi
+kind=$(kind_of "$BRANCH")
+if [[ -z "$kind" ]]; then hand_over "The loop doesn't know this kind of branch name, so you decide."; fi
 # An idea you talked through in a chat may only add to the backlog.
-if [[ "$BRANCH" == auto/idea-* ]] && grep -qvE '^docs/(BACKLOG\.md|plans/.*)$' <<< "$files"; then
+if is_chat_kind "$kind" && [[ -n "$(not_backlog <<< "$files")" ]]; then
   hand_over 'This idea changes more than the backlog, so you decide.'
 fi
 # The sha makes sure what merges is exactly what was reviewed.

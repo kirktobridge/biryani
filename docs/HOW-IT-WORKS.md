@@ -37,6 +37,7 @@ again after a skipped turn, a failure or a cancelled run. How often it does is `
   opens a chat with Claude, filled in and ready. It asks a few short rounds of
   questions, plays back what it understood, and after your OK the idea goes into the
   backlog and gets built. If you can say it in two sentences, use the form instead.
+  It's saved once the chat gives you a link to a pull request. No link, not saved.
 - **OK ideas before they're built.** Anything you didn't ask for yourself waits in
   the backlog's "Needs you" column with an example and the risk. Your answer in a
   playtest issue, or in a chat with Claude, releases it.
@@ -144,8 +145,27 @@ that does becomes `v2`, and projects on `v1` keep running as they are.
 
 - The default branch is `main`, and the backlog is `docs/BACKLOG.md`.
 - The project's checks are a job named `checks`.
-- `auto/…` branches belong to the loop.
+- `auto/…` branches belong to the loop. The kinds are listed in
+  [branch-names.sh](../scripts/branch-names.sh): `auto/run-…`, `auto/triage-…` and
+  `auto/saved-…` are its own, and `auto/idea-…` is a chat's.
 - Biryani's part of CLAUDE.md sits between `<!-- biryani:start` and `<!-- biryani:end -->`.
+
+## Backlog changes from a chat
+
+The loop only picks up a chat's change under an `auto/idea-…` name. Nobody has to remember
+that:
+
+| Step | What it does | Depends on Claude? |
+|---|---|---|
+| The chat link and CLAUDE.md | Allow the branch, and point to the script | Yes |
+| [save-idea.sh](../scripts/save-idea.sh) | Makes the name, refuses anything but the backlog and plans, puts it on the newest `main`, opens the pull request | Only on running it |
+| [check-name.sh](../scripts/check-name.sh), on each pull request | A backlog change under another name fails, and is assigned to you | No |
+| [find-strays.sh](../scripts/find-strays.sh), at the start of each run | Backlog changes on a branch without a pull request, an hour old or more: you get one issue | No |
+
+- The last two only tell you. They merge nothing, because you may not have OK'd it.
+- **To hold a change back**, make its pull request a draft. When you mark it as ready, the
+  next run has it reviewed.
+- What a chat never sent to GitHub, nothing can find.
 
 ## Good to know
 

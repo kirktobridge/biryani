@@ -86,9 +86,9 @@ text=$(jq -r 'map(select(.state == "open")) | .[0].body // "" | gsub("\r"; "")' 
 pressed=no
 if [[ -n "$playtest" ]] && is_pressed "$text"; then pressed=yes; fi
 
-# 1. Is one of Claude's pull requests open?
+# 1. Is one of Claude's pull requests open? A draft from a chat is being held back.
 pr=$(gh api --paginate "$repo/pulls?state=open&per_page=100" --jq \
-  '.[] | select((.head.ref | startswith("auto/")) and .head.repo.full_name == .base.repo.full_name) | .number' | head -1)
+  '.[] | select((.head.ref | startswith("auto/")) and .head.repo.full_name == .base.repo.full_name and ((.draft and (.head.ref | startswith("auto/idea-"))) | not)) | .number' | head -1)
 stuck_pr=
 if [[ -n "$pr" ]]; then
   info=$(gh api "$repo/pulls/$pr")
