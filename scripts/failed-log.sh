@@ -13,7 +13,9 @@ jobs=$(gh api "$repo/commits/$SHA/check-runs?per_page=100" --jq '.check_runs[] |
   (.conclusion | IN("failure", "timed_out")) and (.name | test("(^|/ )(review|verdict)$") | not)) | "\(.id) \(.name)"')
 while read -r id name; do
   if [[ -z "$id" ]]; then continue; fi
-  if ! gh api "$repo/actions/jobs/$id/logs" > "$RUNNER_TEMP/job.log"; then
+  # A newer gh refuses text with colors in it unless told otherwise. An older one doesn't know that flag.
+  if ! gh api --allow-escape-sequences "$repo/actions/jobs/$id/logs" > "$RUNNER_TEMP/job.log" 2> /dev/null &&
+     ! gh api "$repo/actions/jobs/$id/logs" > "$RUNNER_TEMP/job.log"; then
     echo "::warning::Could not get the log of $name."
     printf '# %s failed\n\nIts log could not be fetched.\n\n' "$name" >> "$file"; continue
   fi

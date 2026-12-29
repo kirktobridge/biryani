@@ -30,7 +30,11 @@ else:
     for k,v in d['get']:
         if k in url: r=v; break
     else: sys.exit('no fixture '+url)
-if isinstance(r,str): print(r,end=''); sys.exit()
+if '--allow-escape-sequences' in a and os.environ.get('OLD_GH'): sys.exit('unknown flag: --allow-escape-sequences')
+if isinstance(r,str):
+    # What gh on GitHub's machines does since late 2026.
+    if chr(27) in r and '--allow-escape-sequences' not in a and not os.environ.get('OLD_GH'): sys.exit('the response contains terminal escape sequences; pass --allow-escape-sequences to output it anyway')
+    print(r,end=''); sys.exit()
 if jq: sys.exit(subprocess.run(['jq','-r',jq],input=json.dumps(r),text=True).returncode)
 print(json.dumps(r))
 '''
@@ -1054,10 +1058,11 @@ tidy('main moves: tries again',lambda r,o,q:len(o)==1 and q('git log -1 --format
 # failed-log.sh: what Claude gets to read about a failed check.
 Z='2026-12-29T19:31:22.1234567Z '
 RAW='\ufeff'+Z+'Run npm test\n'+''.join(f'{Z}line {i}\n' for i in range(900))+Z+'\x1b[31m FAIL \x1b[39m tests/layers.test.tsx\n'+Z+'Error: Test timed out in 5000ms.\n'+Z+'##[error]Process completed with exit code 1.\n'+Z+'Post job cleanup.\n'
-def failed(name,runs,want,logs=[('jobs/7/logs',RAW)]):
-    res.append(run('git init -q\n'+script('failed-log')+"\ngit status --porcelain -- .feedback",'log: '+name,[('check-runs',{'check_runs':[{'id':i,'name':n,'conclusion':c,'app':{'slug':a}} for i,n,c,a in runs]})]+logs,{'SHA':'s','GH_TOKEN':'t'},want=lambda r,o,l,t:want(r,open(t+'/.feedback/failed-checks.md').read() if os.path.exists(t+'/.feedback/failed-checks.md') else '',l)))
+def failed(name,runs,want,logs=[('jobs/7/logs',RAW)],**env):
+    res.append(run('git init -q\n'+script('failed-log')+"\ngit status --porcelain -- .feedback",'log: '+name,[('check-runs',{'check_runs':[{'id':i,'name':n,'conclusion':c,'app':{'slug':a}} for i,n,c,a in runs]})]+logs,{'SHA':'s','GH_TOKEN':'t',**env},want=lambda r,o,l,t:want(r,open(t+'/.feedback/failed-checks.md').read() if os.path.exists(t+'/.feedback/failed-checks.md') else '',l)))
 GA='github-actions'
 failed('the end of it, readable, and never committed',[(7,'checks','failure',GA),(8,'loop / review','skipped',GA)],lambda r,x,l:r.returncode==0 and '     FAIL  tests/layers.test.tsx\n    Error: Test timed out in 5000ms.\n' in x and 'Post job' not in x and '2026-' not in x and 'line 899' in x and 'line 5\n' not in x and '??' not in r.stdout)
+failed('colors in it, with an older gh',[(7,'checks','failure',GA)],lambda r,x,l:r.returncode==0 and 'timed out in 5000ms' in x,OLD_GH='1')
 failed('a long clean-up after the failure',[(7,'checks','failure',GA)],lambda r,x,l:r.returncode==0 and 'timed out in 5000ms' in x and 'cleaning' not in x,logs=[('jobs/7/logs',RAW+(Z+'cleaning\n')*40000)])
 failed('a review that asked for changes is not a failed check',[(7,'loop / verdict','failure',GA),(9,'checks','success',GA)],lambda r,x,l:r.returncode==0 and x=='' and 'logs' not in l)
 failed('GitHub does not give it: says so',[(7,'checks','failure',GA)],lambda r,x,l:r.returncode==0 and 'could not be fetched' in x and '::warning::' in r.stdout,logs=[])
