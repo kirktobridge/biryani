@@ -28,6 +28,8 @@ as often as `every` in `policy.json` says.
   changes that never got a pull request, and holding one back as a draft
 - Going back with the Release button, and Release refusing a version that doesn't fit
 - The one issue when a project is behind
+- Keeping [the map](map) up to date: the hook that stops a push, and Claude being started on
+  a pull request that has no stamp
 - Sorting out a clash with `main`: a script now merges `main` before Claude starts. Before
   that Claude was told to, but wasn't allowed to, so every clash ended up with the owner
   ([Scheddy #76](https://github.com/kirktobridge/scheddy/pull/76))
@@ -46,6 +48,8 @@ Release looks for.
 3. **Improve the interview from real use.** It's the idea-to-backlog pipeline. If it holds
    up, Biryani probably replaces the owner's older Consultant project.
 4. **[The brain](BRAIN.md)**: share usage between projects. Only matters with two.
+
+Then put the map online with GitHub Pages, so it opens with a link and updates after a merge.
 
 Parked: a [private live view](BRAIN.md), and a daily check-in that books feedback time.
 
@@ -83,3 +87,7 @@ Parked: a [private live view](BRAIN.md), and a daily check-in that books feedbac
   meaningful instead of merging whatever only touches the backlog.
 - **The loop never edits workflow files.** That would take a stronger key. It opens one
   issue instead.
+- **Claude judges whether the map is still right, scripts only ask.** Checks on what it says
+  would need upkeep themselves. A review leaves a stamp with a reason in the commit, a hook
+  asks for it before a push, and GitHub checks again. Everything counts as machinery except a
+  short list, so something new can't be forgotten.

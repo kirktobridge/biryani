@@ -27,6 +27,8 @@ jobs:
           docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7 -color -shellcheck= \
             -ignore 'property "workflow_(sha|repository)" is not defined'
       - name: Check the settings files
-        run: jq -e . policy.json .claude-plugin/marketplace.json plugins/loop/.claude-plugin/plugin.json templates/.github/biryani.json > /dev/null
-      - name: Check that the diagram is up to date
+        run: jq -e . policy.json .claude/settings.json .claude-plugin/marketplace.json plugins/loop/.claude-plugin/plugin.json templates/.github/biryani.json > /dev/null
+      - name: Check that the map draws
+        run: node tests/test_map.js
+      - name: Check that the README's picture is up to date
         run: python3 docs/loop_diagram.py && git diff --exit-code docs
