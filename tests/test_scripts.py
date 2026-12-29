@@ -1051,6 +1051,18 @@ tidy('merged by hand: gets its number',lambda r,o,q:len(o)==1 and 'id: B-03' in 
 tidy('merged by hand and broken: stops and says why',lambda r,o,q:r.returncode==1 and "B-77, which doesn't exist" in r.stdout,items={**one_,'B-03':item('B-03',depends_on='B-77')})
 tidy('main moves: tries again',lambda r,o,q:len(o)==1 and q('git log -1 --format=%s main')=='docs: one file per backlog item',hook='[ -e ran ] || { touch ran; exit 1; }')
 
+# failed-log.sh: what Claude gets to read about a failed check.
+Z='2026-12-29T19:31:22.1234567Z '
+RAW='\ufeff'+Z+'Run npm test\n'+''.join(f'{Z}line {i}\n' for i in range(900))+Z+'\x1b[31m FAIL \x1b[39m tests/layers.test.tsx\n'+Z+'Error: Test timed out in 5000ms.\n'+Z+'##[error]Process completed with exit code 1.\n'+Z+'Post job cleanup.\n'
+def failed(name,runs,want,logs=[('jobs/7/logs',RAW)]):
+    res.append(run('git init -q\n'+script('failed-log')+"\ngit status --porcelain -- .feedback",'log: '+name,[('check-runs',{'check_runs':[{'id':i,'name':n,'conclusion':c,'app':{'slug':a}} for i,n,c,a in runs]})]+logs,{'SHA':'s','GH_TOKEN':'t'},want=lambda r,o,l,t:want(r,open(t+'/.feedback/failed-checks.md').read() if os.path.exists(t+'/.feedback/failed-checks.md') else '',l)))
+GA='github-actions'
+failed('the end of it, readable, and never committed',[(7,'checks','failure',GA),(8,'loop / review','skipped',GA)],lambda r,x,l:r.returncode==0 and '     FAIL  tests/layers.test.tsx\n    Error: Test timed out in 5000ms.\n' in x and 'Post job' not in x and '2026-' not in x and 'line 899' in x and 'line 5\n' not in x and '??' not in r.stdout)
+failed('a long clean-up after the failure',[(7,'checks','failure',GA)],lambda r,x,l:r.returncode==0 and 'timed out in 5000ms' in x and 'cleaning' not in x,logs=[('jobs/7/logs',RAW+(Z+'cleaning\n')*40000)])
+failed('a review that asked for changes is not a failed check',[(7,'loop / verdict','failure',GA),(9,'checks','success',GA)],lambda r,x,l:r.returncode==0 and x=='' and 'logs' not in l)
+failed('GitHub does not give it: says so',[(7,'checks','failure',GA)],lambda r,x,l:r.returncode==0 and 'could not be fetched' in x and '::warning::' in r.stdout,logs=[])
+failed('a check of another app has no such log',[(7,'checks','failure','other')],lambda r,x,l:r.returncode==0 and x=='')
+
 CN=script('check-name')
 def named(name,ref,changed,want,draft=False,com=[]):
     res.append(run(CN,'name: '+name,[('/files',[{'filename':x} for x in changed]),('/comments',com),('pulls/5',{'draft':draft,'head':{'ref':ref}})],{'PR':'5'},want=want))

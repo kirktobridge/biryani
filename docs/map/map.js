@@ -128,7 +128,7 @@ build:{up:'loop',title:'Claude does one step',intro:'One job per run, for at mos
  job:[0,2,'if','Which job?','','script','Already decided by "What needs doing?".',D],
  bu:[1,0,'process','Build an item','up to 50 minutes','claude','Plans, builds, tests, writes the UAT if you asked for one, and updates the backlog. It saves as it goes.',SK+'ship/SKILL.md'],
  fin:[1,1,'process','Finish an item','','claude','Reads what the earlier run left and carries on.',SK+'ship/SKILL.md'],
- fix:[1,2,'process','Fix a pull request','','claude','Reads the review and the failed log, and fixes each problem at its cause. It may never loosen a test to get past it.'],
+ fix:[1,2,'process','Fix a pull request','','claude','Reads the review and the log of the failed check, which a script puts ready, and fixes each problem at its cause. It may never loosen a test to get past it.'],
  tri:[1,3,'process','Sort feedback','up to 30 minutes','claude','Turns your ticks and comments into backlog rows. A script saves them and replies on the issue. If nothing was really saved, whatever Claude says, the run counts as failed and your feedback is sorted again.',SK+'backlog/SKILL.md'],
  qa:[1,4,'process','Prepare the Q&A','up to 15 minutes','claude','Checks the reviewer\'s notes against the app and picks at most seven questions.'],
  t:[2,1,'if','Finished\nin time?','','script','A script checks for the pull request, whatever Claude says.','scripts/confirm.sh'],

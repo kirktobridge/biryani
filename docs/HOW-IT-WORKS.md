@@ -222,6 +222,8 @@ and saves a picture for the reviewer. No Claude.
   ([recheck.sh](../scripts/recheck.sh)). If they fail, Claude fixes it like any other pull request.
   This needs the list of `checks` in `.github/biryani.json`. Without it, such a change lands
   untested, and you get an issue that says the list is missing.
+- **Claude gets the log of a failed check.** It may not fetch that itself, so a script
+  ([failed-log.sh](../scripts/failed-log.sh)) puts the end of it ready before a fix.
 - **What you merge yourself on GitHub skips all that.**
 - **Changes to different backlog items don't conflict.** Git sees two changed rows next to each
   other as a conflict. [merge-backlog.py](../scripts/merge-backlog.py) merges the tables by item
