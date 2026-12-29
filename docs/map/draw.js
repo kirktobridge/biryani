@@ -1,4 +1,5 @@
-// How the map looks: words for the key, shapes, and arrows. No clicking here (app.js).
+// How the map looks: words for the key, shapes, and arrows. No clicking here (app.js), so
+// export.js can use it too.
 const STATUS = {
   working: "Working, seen for real",
   built: "Built, not seen for real yet",
@@ -68,22 +69,21 @@ const PX = 226,
 const place = (v) =>
   Object.fromEntries(
     Object.entries(v.nodes).map(([id, n]) => {
-      const [c, r, k, title, sub, color, detail, file, w, h] = n,
-        u = v.px;
+      const [c, r, k, title, sub, color, detail, file] = n;
       return [
         id,
         {
           id,
-          x: u ? c : c * PX,
-          y: u ? r : r * PY,
+          x: c * PX,
+          y: r * PY,
           k,
           title,
           sub,
           color,
           detail,
           file: file || v.file,
-          w: w || SIZE[k][0],
-          h: h || SIZE[k][1],
+          w: SIZE[k][0],
+          h: SIZE[k][1],
           go: v.go?.[id] || (VIEWS[id] && VIEWS[id] !== v ? id : ""),
         },
       ];
@@ -243,21 +243,11 @@ const draw = (v) => {
       xs.push(x);
       ys.push(y);
     }
-  for (const g of v.boxes || []) {
-    xs.push(g[0], g[0] + g[2]);
-    ys.push(g[1], g[1] + g[3]);
-  }
   const x = Math.min(...xs) - 24,
     y = Math.min(...ys) - 20,
     w = Math.max(...xs) + 24 - x,
     h = Math.max(...ys) + 22 - y;
-  const G = (v.boxes || [])
-    .map(
-      ([a, b, c, d, t, s, id, tx]) =>
-        `<a class="n" href="#${id}" data-g="${id}" aria-label="Open ${t}"><rect class="m" x="${a}" y="${b}" width="${c}" height="${d}" rx="16" fill="var(--panel)" stroke="var(--rule)"/>${txt(tx || a + 18, b + 28, t, 16, 700, undefined, "start")}${txt((tx || a + 18) + t.length * 9 + 10, b + 28, s, 13, 400, "var(--soft)", "start")}</a>`,
-    )
-    .join("");
-  const body = `${G}${E.map((e) => e[0]).join("")}${Object.values(N)
+  const body = `${E.map((e) => e[0]).join("")}${Object.values(N)
     .map((n) => node(n))
     .join("")}${E.map((e) => e[1]).join("")}`;
   return {
@@ -267,6 +257,161 @@ const draw = (v) => {
     w,
     h,
     body,
-    svg: `<svg viewBox="${x} ${y} ${w} ${h}" style="min-width:${Math.min(w, v.boxes ? 940 : 620)}px;max-width:${w * 1.15}px" role="group" aria-label="${esc(v.title)}"><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="13" markerHeight="13" orient="auto"><path d="M1 1L9 5L1 9z" fill="var(--line)"/></marker></defs>${body}</svg>`,
+    svg: `<svg viewBox="${x} ${y} ${w} ${h}" style="min-width:${Math.min(w, 620)}px;max-width:${w * 1.15}px" role="group" aria-label="${esc(v.title)}"><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="13" markerHeight="13" orient="auto"><path d="M1 1L9 5L1 9z" fill="var(--line)"/></marker></defs>${body}</svg>`,
   };
+};
+
+/* ---------- The main map. Groups can be open or folded; everything else follows from that. ---------- */
+let narrow = false;
+const flat = (t) => t.replace(/\n/g, " "),
+  IDS = Object.keys(GROUPS),
+  HOME = {};
+IDS.forEach((g) => GROUPS[g].boxes.forEach((b) => (HOME[b] = g)));
+const columns = (g, w) =>
+  GROUPS[g].left
+    ? 1
+    : Math.max(1, Math.min(g === "loop" ? 2 : 4, Math.floor((w - 16) / (g === "intake" ? 178 : 230))));
+const layout = (F) => {
+  const slim = F.intake && F.loop && F.feedback,
+    W = slim ? (narrow ? 330 : 560) : 1040,
+    w = (g) => (GROUPS[g].left ? 190 : g === "intake" ? W + 230 : W);
+  const h = (g) => (F[g] ? 62 + 30 * Math.ceil(GROUPS[g].boxes.length / columns(g, w(g))) : GROUPS[g].at[3]);
+  const y0 = 84,
+    y1 = y0 + h("intake") + 56,
+    side = h("trigger") + 30 + 84,
+    row = Math.max(h("loop"), side),
+    y2 = y1 + row + (F.feedback ? 46 : 56),
+    low = Math.max(h("versions"), h("feedback"));
+  return {
+    intake: [20, y0, w("intake"), h("intake")],
+    trigger: [20, y1, 190, h("trigger")],
+    loop: [250, y1, W, F.loop ? row : h("loop")],
+    versions: [20, y2, 190, F.versions ? (F.feedback ? low : h("versions")) : h("versions")],
+    feedback: [250, y2, W, F.feedback ? (F.versions ? low : h("feedback")) : h("feedback")],
+    stuck: [25, y1 + h("trigger") + 30, 180, 84],
+  };
+};
+const placeAll = (F, R) => {
+  const o = {};
+  for (const g of IDS) {
+    const r = R[g],
+      a = GROUPS[g].at;
+    if (F[g]) o[g] = { id: g, x: r[0] + r[2] / 2, y: r[1] + r[3] / 2, w: r[2], h: r[3], k: "grp" };
+    else
+      for (const id of GROUPS[g].boxes) {
+        const [x, y, w, h] = SPOT[id];
+        o[id] = box(id, x + r[0] - a[0], y + r[1] - a[1], w, h);
+      }
+  }
+  const s = R.stuck;
+  o.stuck = box("stuck", s[0] + s[2] / 2, s[1] + s[3] / 2, s[2], s[3]);
+  return o;
+};
+const box = (id, x, y, w, h) => {
+  const [k, title, sub, detail, file] = BOXES[id];
+  return {
+    id,
+    x,
+    y,
+    k,
+    title,
+    sub,
+    color: S[id],
+    detail,
+    file,
+    w: w || SIZE[k][0],
+    h: h || SIZE[k][1],
+    go: VIEWS[id] ? id : "",
+  };
+};
+// Arrows between groups end at the box, or at the whole group when it is folded.
+const arrows = (F, R, o) => {
+  const E = [],
+    off = (n) => {
+      n = Math.round(n);
+      return n ? (n > 0 ? "+" : "") + n : "";
+    },
+    lo = R.loop,
+    fe = R.feedback,
+    it = R.intake,
+    right = it[0] + it[2] + 22,
+    gap = it[1] + it[3] + 28,
+    low = fe[1] - 13;
+  for (const g of IDS) if (!F[g]) E.push(...GROUPS[g].arrows);
+  const lx = o.loop?.x,
+    ly = o.loop?.y,
+    px = F.loop ? lx : o.pick.x;
+  E.push(
+    (F.intake ? `intake.b${off(px - o.intake.x)}` : "backlog.b") +
+      ">" +
+      (F.loop ? "loop.t" : "pick.t") +
+      (F.intake ? "" : `@y${gap}`) +
+      (F.intake ? "|next item" : ""),
+  );
+  const enter = F.loop ? `loop.l${off(R.trigger[1] + (F.trigger ? R.trigger[3] / 2 : 70) - ly)}` : "pick.l";
+  for (const f of F.trigger ? ["trigger"] : ["nas"]) E.push(`${f}.r>${enter}@x230`);
+  E.push(
+    `${F.versions ? "versions" : "update"}.r>${F.loop ? `loop.l${off(lo[1] + lo[3] - 14 - ly)}` : "pick.l"}@x230`,
+  );
+  E.push(F.loop ? `loop.l${off(o.stuck.y - ly)}>stuck.r` : "pick.b-44>stuck.r|_gave up");
+  if (F.loop && F.feedback) E.push("loop.b>feedback.t|merged, or nothing left");
+  else {
+    const a = F.loop ? o.ready.x : o.pick.x,
+      b = F.loop ? o.site.x : o.merge.x + 20;
+    E.push(
+      `${F.loop ? `loop.b${off(a - lx)}` : "pick.b"}>${F.feedback ? `feedback.t${off(a - o.feedback.x)}` : "ready.t"}|${F.loop ? "" : "~"}nothing left`,
+      `${F.loop ? `loop.b${off(b - lx)}` : "merge.b+20"}>${F.feedback ? `feedback.t${off(b - o.feedback.x)}` : F.loop ? "site.t" : "site.t+40"}${F.loop ? "|merged" : ""}`,
+    );
+  }
+  E.push(
+    `${F.feedback ? "feedback.r" : "comments.t"}>${F.intake ? "intake.r" : "idea-check.t"}@${F.feedback ? "" : `y${low},`}x${right}${F.intake ? "" : `,y${it[1] - 28}`}|~sorted into items`,
+  );
+  return E;
+};
+const knob = (x, y, plus) =>
+  `<circle class="knob" cx="${x}" cy="${y}" r="11" fill="var(--bg)" stroke="var(--grp-l)" stroke-width="1.5"/><path d="M${x - 5} ${y}H${x + 5}${plus ? `M${x} ${y - 5}V${y + 5}` : ""}" stroke="var(--ink)" stroke-width="1.8" stroke-linecap="round"/>`;
+const list = (g, r) => {
+  const c = columns(g, r[2]),
+    cw = (r[2] - 20) / c;
+  return GROUPS[g].boxes
+    .map((m, i) => {
+      const x = r[0] + 22 + (i % c) * cw,
+        y = r[1] + 64 + Math.floor(i / c) * 30;
+      return icon(x, y, S[m]) + txt(x + 15, y + 5, flat(BOXES[m][1]), 14, 500, undefined, "start");
+    })
+    .join("");
+};
+const group = (g, r, fold, inside = "") => {
+  const G = GROUPS[g],
+    tx = r[0] + (fold ? 16 : G.title || 14);
+  return `<g class="n g${fold ? " card" : ""}" data-g="${g}" ${fold ? `data-n="${g}"` : ""} tabindex="0" role="button" aria-expanded="${!fold}" aria-label="${VIEWS[g].title} group"><path class="m" d="${shape("grp", r[0] + r[2] / 2, r[1] + r[3] / 2, r[2], r[3])}" fill="var(--panel)" stroke="var(${fold ? "--grp-l" : "--rule"})" stroke-width="1.5"/><g class="head">${txt(tx, r[1] + 29, VIEWS[g].title, 16, 700, undefined, "start")}${G.sub ? txt(tx + VIEWS[g].title.length * 9 + 10, r[1] + 29, G.sub, 13, 400, "var(--soft)", "start") : ""}${knob(r[0] + r[2] - 22, r[1] + 23, fold)}</g>${inside}</g>`;
+};
+// Everything for one combination of open and folded groups.
+const compose = (F) => {
+  const L = layout(F),
+    N = placeAll(F, L);
+  const R = arrows(F, L, N).map((e) => route(N, e)),
+    E = R.map(edge),
+    xs = [],
+    ys = [];
+  for (const r of Object.values(L)) {
+    xs.push(r[0], r[0] + r[2]);
+    ys.push(r[1], r[1] + r[3]);
+  }
+  R.forEach((r, i) =>
+    [...r.pts, ...E[i][2]].forEach(([x, y]) => {
+      xs.push(x);
+      ys.push(y);
+    }),
+  );
+  const x = Math.min(...xs) - 8,
+    y = Math.min(...ys) - 10;
+  const solid = Object.values(N).filter((n) => n.k !== "grp"),
+    bounds = { x, y, w: Math.max(...xs) + 8 - x, h: Math.max(...ys) + 10 - y };
+  const body =
+    IDS.map((g) => group(g, L[g], F[g], F[g] ? list(g, L[g]) : "")).join("") +
+    E.map((e) => e[0]).join("") +
+    solid.map(node).join("") +
+    E.map((e) => e[1]).join("");
+  return { L, N, bounds, solid, body };
 };

@@ -1,6 +1,6 @@
-// How far each box is. The one place for it: the map and the drawing in the README both read this.
+// How far each box is. The one place for it.
 //   working = seen for real | built = not seen for real yet | planned | you
-// After a change, run: python3 docs/loop_diagram.py
+// After a change, run: node docs/map/export.js
 const S = {
   "ideas": "you",
   "interview": "built",
