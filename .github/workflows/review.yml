@@ -134,7 +134,9 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ github.token }}
-          allowed_bots: claude
+          # github-actions: a fix that Biryani saved for Claude. GitHub holds those checks
+          # until you approve them. Only auto/ branches of this repo get here (see "if").
+          allowed_bots: claude,github-actions
           prompt: |
             Review the change on this branch: `git diff origin/main...HEAD`.
             Another session built it unattended. You did not, and nobody else has

@@ -104,29 +104,47 @@ fi
 if [[ -n "$pr" && -z "$stuck_pr" ]]; then
   checks=$(gh api "$repo/commits/$sha/check-runs?per_page=100")
   failed=$(jq '[.check_runs[] | select((.name | test("(^|/ )(checks|verdict)$")) and .conclusion == "failure")] | length' <<< "$checks")
-  # Fixes that were cut short, saved by "Save unfinished work" below.
-  saves=$(gh api --paginate "$repo/pulls/$pr/commits?per_page=100" --jq '.[] | select(.commit.message | startswith("wip: unfinished fix")) | .sha')
+  started=$(jq 'any(.check_runs[]; .name | test("(^|/ )checks$"))' <<< "$checks")
+  # Fixes that were cut short, saved by "Save unfinished work" below. Once its checks
+  # were allowed to start, such a fix is judged like any other.
+  saves=$(gh api --paginate "$repo/pulls/$pr/commits?per_page=100" --jq \
+    '.[] | select(.commit.message | startswith("wip: unfinished fix")) | "\(.sha) \(.commit.committer.date // "9999")"')
   unfinished=no
-  if grep -q "$sha" <<< "$saves"; then unfinished=yes; fi
+  if [[ "$started" == false ]] && grep -q "^$sha " <<< "$saves"; then unfinished=yes; fi
 
-  # A review that never finished (say, usage ran out) only needs restarting.
+  # Checks or a review that never finished (cancelled, too slow, usage ran out) only
+  # need restarting.
   if [[ "$state" != dirty && "$failed" == 0 && "$unfinished" == no ]] &&
-    jq -e 'any(.check_runs[]; (.name | test("(^|/ )review$")) and (.conclusion | IN("failure", "timed_out", "cancelled")))' <<< "$checks" > /dev/null; then
-    run=$(gh api "$repo/actions/workflows/$REVIEW_WORKFLOW/runs?head_sha=$sha&per_page=1" --jq '.workflow_runs[0] | "\(.id) \(.run_attempt)"')
-    if (( ${run#* } < MAX_ROUNDS )); then out mode=review; out "run=${run% *}"; exit 0; fi
-    failed=1
+    jq -e 'any(.check_runs[]; ((.name | test("(^|/ )review$")) and .conclusion == "failure") or
+      ((.name | test("(^|/ )(checks|review|verdict)$")) and (.conclusion | IN("timed_out", "cancelled"))))' <<< "$checks" > /dev/null; then
+    run=$(gh api "$repo/actions/workflows/$REVIEW_WORKFLOW/runs?head_sha=$sha&per_page=1" --jq '.workflow_runs[0] | "\(.id) \(.run_attempt) \(.status) \(.conclusion)"')
+    read -r run attempt run_status result <<< "$run"
+    # A newer run of the same version may be busy, or have passed.
+    if [[ "$run_status" == completed && "$result" != success ]]; then
+      if (( attempt < MAX_ROUNDS )); then out mode=review; out "run=$run"; exit 0; fi
+      failed=1
+    fi
   fi
 
   if [[ "$state" != dirty && "$failed" == 0 && "$unfinished" == no ]]; then
+    # Checks start within seconds. If they didn't, waiting longer won't help.
+    if [[ "$started" == false ]] && jq -e 'now - ((.updated_at // empty) | fromdate) > 3600' <<< "$info" > /dev/null; then
+      "$BIRYANI/scripts/needs-you.sh" "$pr" 'Its checks never started. If this page has an "Approve and run" button, press it. Otherwise close and reopen the pull request.'
+      stop "The checks on pull request #$pr never started. It needs you."
+    fi
     stop "Pull request #$pr is waiting for its checks or for you to merge it. Nothing to build."
   fi
-  # Runs that GitHub held never ran, so they don't count.
-  rounds=$(gh api "$repo/actions/workflows/$REVIEW_WORKFLOW/runs?branch=$branch&per_page=100" --jq '[.workflow_runs[] | select(.conclusion != "action_required")] | length')
+  # Removing the label gives it a fresh start, so only count what came after.
+  since=$(gh api --paginate "$repo/issues/$pr/events?per_page=100" --jq '.[] | select(.event == "unlabeled" and .label.name == "needs-you") | .created_at' | tail -1)
+  saves=$(awk -v since="$since" 'NF && $2 > since { print $1 }' <<< "$saves")
+  # Runs that GitHub held never ran, so they don't count. Saved fixes count once, even
+  # if their checks ran later.
+  rounds=$(gh api "$repo/actions/workflows/$REVIEW_WORKFLOW/runs?branch=$branch&per_page=100" --jq \
+    ".workflow_runs[] | select(.conclusion != \"action_required\" and (.created_at // \"9999\") > \"$since\") | .head_sha // \"-\"" |
+    { grep -vxFf <(printf '%s' "$saves") || true; } | wc -l)
   rounds=$((rounds + $(grep -c . <<< "$saves" || true)))
   if (( rounds >= MAX_ROUNDS )); then
-    gh label create needs-you --repo "$GITHUB_REPOSITORY" --force --color d93f0b --description "Claude is stuck on this"
-    gh api "$repo/issues/$pr/labels" -f 'labels[]=needs-you' --silent
-    gh api "$repo/issues/$pr/assignees" -f "assignees[]=$owner" --silent
+    "$BIRYANI/scripts/needs-you.sh" "$pr" "It still has problems after $rounds rounds of fixing."
     stop "Pull request #$pr still has problems after $rounds rounds. It needs you."
   fi
   out mode=fix; out "pr=$pr"; out "branch=$branch"; out "sha=$sha"

@@ -11,7 +11,12 @@ project="$RUNNER_TEMP/merge"
 as=(-c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com'
   -c core.hooksPath=/dev/null -c credential.helper=
   -c credential.helper='!f() { echo username=x-access-token; echo "password=$GH_TOKEN"; }; f')
-title=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .title)
+info=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR")
+title=$(jq -r .title <<< "$info")
+# Closing it means no, also while the review was still running.
+if ! jq -e --arg sha "$SHA" '.state == "open" and .draft != true and .head.sha == $sha' <<< "$info" > /dev/null; then
+  echo 'It was closed, turned into a draft or changed since the review.' >&2; exit 1
+fi
 
 # Something else can land on main in between. Then try once more.
 for _ in 1 2; do
