@@ -3,48 +3,21 @@
 
 Run:  python3 loop_diagram.py      (no packages needed)
 
-When a part moves along, change its word in STATUS and run this again.
+This is the picture in the README. The map in map/ says much more, and holds the statuses:
+when a part moves along, change its word in map/status.js and run this again.
 """
+import json
 from html import escape
 from pathlib import Path
 
-# ---- 1. Status: the part you'll edit most ---------------------------------
-# working = seen for real | built = not seen for real yet | planned | you
-STATUS = {
-    # intake
-    "ideas":    "you",
-    "pipeline": "built",
-    "check":    "working",
-    "backlog":  "working",
-    # trigger
-    "nas":      "working",
-    # the loop
-    "pick":     "working",
-    "usage":    "working",
-    "wait":     "built",
-    "build":    "working",
-    "save":     "working",
-    "review":   "working",
-    "merge":    "working",
-    "next":     "working",
-    "stuck":    "built",
-    # feedback
-    "site":     "working",
-    "uat":      "working",
-    "playtest": "built",
-    "start":    "built",
-    "checkin":  "planned",
-    "comments": "you",
-    # versions
-    "release":  "working",
-    "update":   "working",
-}
+# ---- 1. Status: shared with the map, so change it in map/status.js --------
+STATUS = json.loads((Path(__file__).resolve().parent / "map/status.js").read_text().split(" S = ")[1].rstrip(";\n"))
 
 # ---- 2. Boxes: x, y, width, height, title, smaller text (\n = new line) ----
 NODES = {
     "ideas":    (44, 132, 170, 80, "Your ideas", ""),
-    "pipeline": (264, 132, 220, 80, "Interview", "a live chat, or a form\nfor small things"),
-    "check":    (534, 132, 220, 80, "Idea check", "real example, risk,\nyour OK"),
+    "interview": (264, 132, 220, 80, "Interview", "a live chat, or a form\nfor small things"),
+    "idea-check": (534, 132, 220, 80, "Idea check", "real example, risk,\nyour OK"),
     "backlog":  (944, 132, 188, 80, "Backlog", "in build order"),
 
     "nas":      (40, 324, 138, 60, "NAS timer", "set in Biryani"),
@@ -59,9 +32,9 @@ NODES = {
     "save":     (634, 450, 160, 60, "Save unfinished\nwork", ""),
     "next":     (464, 550, 150, 60, "Start next run", "right away"),
 
-    "playtest": (294, 734, 160, 66, "Ready to playtest", "waits, costs nothing"),
+    "ready":    (294, 734, 160, 66, "Ready to playtest", "waits, costs nothing"),
     "checkin":  (294, 822, 160, 58, "Daily check-in", "books calendar time"),
-    "start":    (504, 734, 170, 66, "Playtest", "whole app, Q&A,\nbuilding pauses"),
+    "playtest": (504, 734, 170, 66, "Playtest", "whole app, Q&A,\nbuilding pauses"),
     "comments": (724, 734, 130, 146, "You comment\nand close\nthe issue", ""),
     "uat":      (894, 767, 120, 80, "UAT", "one feature,\n'ask me' items"),
     "site":     (1050, 767, 90, 80, "Live site", ""),
@@ -227,7 +200,7 @@ if __name__ == "__main__":
     bad = {n: s for n, s in STATUS.items() if s not in allowed or n not in NODES}
     missing = set(NODES) - set(STATUS)
     if bad or missing:
-        raise SystemExit(f"Fix STATUS. Unknown: {bad or 'none'}. Missing: {missing or 'none'}. Use one of {allowed}.")
+        raise SystemExit(f"Fix map/status.js. Unknown: {bad or 'none'}. Missing: {missing or 'none'}. Use one of {allowed}.")
     here = Path(__file__).resolve().parent
     for theme, colors in THEMES.items():
         (here / f"loop-{theme}.svg").write_text(draw(colors), encoding="utf-8")

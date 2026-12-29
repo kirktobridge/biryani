@@ -28,14 +28,19 @@ changing anything:
   `sync.sh` runs it at the start of each run
 - `compat/v1/`: the workflow files that projects on `v1` use. `check-workflows.py` compares
   them with a new version, in the tests and in `release.sh`
+- `docs/map/`: the map. `map.js` is what it says, the rest is how it looks and moves
 - `policy.json`: limits, read live from `main` by every project
 
 ## Checks
 
 - `python3 tests/test_scripts.py` runs every script against a stand-in for GitHub. Add
   cases for what you change.
-- `python3 docs/loop_diagram.py` redraws the diagram. Commit the SVGs, and look at them.
-  A box is only "working" once it has been seen for real.
+- **The map** in `docs/map/` shows the owner how all this works, in plain steps. Changed
+  anything but docs or tests? Use the `update-map` skill before you push. A hook stops the
+  push otherwise, and `map.yml` checks it again on the pull request.
+- `node tests/test_map.js` checks that the map draws. `python3 docs/loop_diagram.py` redraws
+  the README's picture. Commit the SVGs, and look at them.
+- A box is only "working" once it has been seen for real. That's set in `docs/map/status.js`.
 
 ## Gotchas
 
