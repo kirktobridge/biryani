@@ -110,10 +110,18 @@ jobs:
         with:
           name: screenshots
           path: screenshots
-      # A missing or half-written UAT goes straight back, without using Claude.
-      - name: Check the UAT
+      # A backlog the scripts can't read, or a missing or half-written UAT, goes straight
+      # back without using Claude.
+      - name: Check the backlog and the UAT
         id: uat
         run: |
+          if ! problems=$("$BIRYANI/scripts/check-backlog.py"); then
+            [[ -n "$problems" ]]
+            result=$(jq -nc --arg p "$problems" '{verdict: "changes", follow_ups: [], summary:
+              "The rest was not reviewed yet, because the loop could not read the backlog like this:\n\n\($p)\n\nThe format is in the loop:backlog skill."}')
+            echo "result=$result" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if ! problems=$("$BIRYANI/scripts/check-uat.sh"); then
             [[ -n "$problems" ]]
             result=$(jq -nc --arg p "$problems" '{verdict: "changes", follow_ups: [], summary:

@@ -13,7 +13,7 @@ using Claude, it checks how much of your plan is left:
 | What it finds | What happens | Uses Claude? |
 |---|---|---|
 | Claude's pull request is waiting for checks, or for you | Stops | No |
-| Claude's pull request failed, or conflicts with `main` | A script merges `main` into it, then Claude fixes what's left | Yes |
+| Claude's pull request failed, or conflicts with `main` | A script merges `main` into it, the backlog item by item, then Claude fixes what's left | Yes |
 | Claude's review was cut off | Restarts the review | Yes |
 | A playtest is under way | Stops, so the app holds still | No |
 | You ticked Start in the playtest issue | Sorts waiting feedback, then prepares the Q&A | Yes |
@@ -143,7 +143,9 @@ that does becomes `v2`, and projects on `v1` keep running as they are.
 
 ## Names Biryani relies on
 
-- The default branch is `main`, and the backlog is `docs/BACKLOG.md`.
+- The default branch is `main`, and the backlog is `docs/BACKLOG.md`, in the format of
+  [the template](../templates/docs/BACKLOG.md). [check-backlog.py](../scripts/check-backlog.py)
+  checks that when a chat saves something, when feedback is sorted and before each review.
 - The project's checks are a job named `checks`.
 - `auto/…` branches belong to the loop. The kinds are listed in
   [branch-names.sh](../scripts/branch-names.sh): `auto/run-…`, `auto/triage-…` and
@@ -171,6 +173,10 @@ that:
 
 - In a public repo, issues, run logs (with your usage percentages) and screenshots are
   public too.
+- **Changes to different backlog items don't conflict.** Git sees two changed rows next to each
+  other as a conflict. [merge-backlog.py](../scripts/merge-backlog.py) merges the tables by item
+  ID instead: when a chat saves something, when an open pull request gets the newest `main`, and
+  when GitHub refuses a merge. Two different changes to the *same* item are still a conflict.
 - **Your feedback can't get lost unnoticed.** Once Claude has sorted it,
   [save-triage.sh](../scripts/save-triage.sh) saves the change, opens the pull request and replies
   on the issue. [confirm.sh](../scripts/confirm.sh) adds the `triaged` label only if that pull

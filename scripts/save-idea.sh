@@ -11,6 +11,7 @@
 # newest main. Running it again after a failure is safe.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/branch-names.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/backlog-git.sh"
 fail() { printf 'NOT SAVED: %s\n' "$1" >&2; exit 1; }
 
 draft=false
@@ -46,12 +47,21 @@ index=$(mktemp -d)
 trap 'rm -rf "$index"' EXIT
 GIT_INDEX_FILE="$index/index" git read-tree HEAD
 GIT_INDEX_FILE="$index/index" git add -A
-mine=$(git commit-tree "$(GIT_INDEX_FILE="$index/index" git write-tree)" -p "$base" -m mine)
-if ! merged=$(git merge-tree --write-tree origin/main "$mine"); then
-  fail 'the backlog changed on main in the same place. Start again from origin/main, make the change there, and run this again.'
+# Git skips these without a word, and then a plan links to pictures that aren't there.
+ignored=$(GIT_INDEX_FILE="$index/index" git ls-files --others --ignored --exclude-standard -- docs/plans | { grep -v '\(^\|/\)\.DS_Store$' || true; })
+if [[ -n "$ignored" ]]; then
+  fail "the project's .gitignore leaves these out: commit them with \"git add -f\" if they belong to it, or move them out of docs/plans."$'\n'"$(head -10 <<< "$ignored")"
 fi
-double=$(git show "$merged:docs/BACKLOG.md" | grep -oE '^\| *B-[0-9]+' | tr -d '| ' | sort | uniq -d || true)
-if [[ -n "$double" ]]; then fail "main already uses ${double//$'\n'/, }. Take the next free ID, and run this again."; fi
+mine=$(git commit-tree "$(GIT_INDEX_FILE="$index/index" git write-tree)" -p "$base" -m mine)
+ids() { git show "$1:docs/BACKLOG.md" | grep -oE '^\| *B-[0-9]+' | tr -d '| ' | sort -u; }
+taken=$(comm -12 <(comm -13 <(ids "$base") <(ids "$mine")) <(comm -13 <(ids "$base") <(ids origin/main)))
+if [[ -n "$taken" ]]; then fail "main already uses ${taken//$'\n'/, }. Take the next free ID, and run this again."; fi
+if ! merged=$(backlog_git merge-tree --write-tree origin/main "$mine"); then
+  fail 'main changed the same item or the same lines. Start again from origin/main, make the change there, and run this again.'
+fi
+if ! wrong=$(git show "$merged:docs/BACKLOG.md" | "$(dirname "${BASH_SOURCE[0]}")/check-backlog.py" -); then
+  fail "this isn't the format the loop can read. Fix it and run this again:"$'\n'"$wrong"
+fi
 for plan in $(git diff --name-only --diff-filter=A --no-renames origin/main "$merged" -- docs/plans); do
   if [[ "$plan" =~ /plan-([0-9]+)- ]] &&
     (( $(git ls-tree --name-only "$merged" docs/plans/ | grep -c "/plan-${BASH_REMATCH[1]}-") > 1 )); then

@@ -7,7 +7,8 @@ description: Capture, triage, and groom backlog items in docs/BACKLOG.md. Use wh
 
 `docs/BACKLOG.md` is the whole state: an **Open** table in build order, and a
 **Done** table. Biryani's scripts read it, so keep both headings, the columns and
-their order exactly as they are, and never put a `|` inside a cell. Run the
+their order exactly as they are, and never put a `|` inside a cell. A script checks the
+format before anything is reviewed or saved, and sends it back if it's off. Run the
 project's tests after editing it.
 
 ## Adding ideas or feedback
@@ -33,6 +34,8 @@ If the user is here and the idea is big or vague, use the interview skill
    is here, talk it through and get their OK. If they aren't, or the idea came
    from Claude or a reviewer rather than from them, put "OK to build?" with the
    example and the risk under **Needs you**. A plain bug they reported needs no OK.
+   If it needs a package or command that isn't allowed under `commands` in
+   `.github/biryani.json`, say that under **Needs you** too.
 7. **Decide on feedback now**, not at build time. Put `ask` under **Feedback** when
    how it feels matters: a new view or flow, or anything sized L. Leave it blank
    for fixes and small tweaks. An `ask` item still ships; the user then gets a short

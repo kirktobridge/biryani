@@ -20,6 +20,9 @@ fi
 issue=${BASH_REMATCH[1]} run=${BASH_REMATCH[2]}
 if [[ ! -s "$reply" ]]; then fail "write your reply to the user in $reply first."; fi
 
+if ! wrong=$("$(dirname "${BASH_SOURCE[0]}")/check-backlog.py"); then
+  fail "this isn't the format the loop can read. Fix it and run this again:"$'\n'"$wrong"
+fi
 git add -A docs
 # Only what was committed counts: installing the project can touch other files.
 extra=$(git diff --name-only origin/main...HEAD | { grep -v '^docs/' || true; })

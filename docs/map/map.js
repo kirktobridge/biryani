@@ -48,13 +48,13 @@ feedback:{title:'Feedback',intro:"You judge what a machine can't. A UAT asks if 
 interview:{up:'intake',title:'Interview',intro:'A live chat that asks just enough questions for someone to build your idea without guessing.',file:SK+'interview/SKILL.md',
  nodes:{
  idea:[0,0,'io','Your idea','in any shape','you','Open an issue with "Talk through an idea". That starts a chat with Claude, filled in and ready.'],
- read:[1,0,'process','Read first','code and backlog','claude','Claude looks up facts itself, and checks whether the idea is already planned, shipped or dropped.'],
+ read:[1,0,'process','Read first','code and backlog','claude','Claude looks up facts itself, and checks whether the idea is already planned, shipped or dropped. It also looks for answers you gave before, and tells you if the loop is about to build something your idea would replace.'],
  clear:[2,0,'if','One clear\nthing?','','claude','If there is nothing to decide, it skips the questions.'],
  ask:[2,1,'process','Ask a round','up to 4 questions','claude','Each question comes with a recommended answer. It starts from real life, and looks for the example that would break a rule. Say "you decide" to stop the questions.'],
  done:[1,1,'if','Buildable\nwithout a\nguess?','','claude','It stops as soon as it could build the idea without a guess that would show.'],
  play:[0,1,'process','Play it back','with examples','claude','What you get, an example for each rule, what is not included, and what Claude decided for you.'],
  ok:[0,2,'if','Your OK?','','you','Nothing is written down until you say yes. After that it gets built without you.'],
- write:[1,2,'process','Write it down','rows and a plan','claude','Every example becomes a test later. Private details are swapped for made-up ones, because the project may be public.'],
+ write:[1,2,'process','Write it down','rows and a plan','claude','Every example becomes a test later. Private details are swapped for made-up ones, because the project may be public. It also checks that the loop is allowed to do what the plan needs.'],
  pr:[2,2,'doc','Pull request','made by a script','script','A script names the branch, so the loop recognizes it, and lets only backlog changes through. The idea is saved once the chat gives you a link. If a chat skips the script, checks on GitHub tell you.','scripts/save-idea.sh'],
  r:to(2,3,'Tests and review'),
  form:[0,3,'io','Or send the form','small, clear things','you','If you can say it in two sentences, use the form. It gets sorted as soon as you send it.'],c:to(1,3,'Idea check')
@@ -124,7 +124,7 @@ usage:{up:'loop',title:'Usage under 70%?',intro:'Keeps room on your Claude plan 
  edges:['i.r>ask.l','ask.r>lim.l','lim.r>s1.l|yes','lim.b>hand.t|no','hand.r>go.l|yes','hand.b>over.t|no','over.l>s2.r|yes','over.r>go.b|no']},
 build:{up:'loop',title:'Claude does one step',intro:'One job per run, for at most 50 minutes. This is where most of your Claude usage goes.',file:'.github/workflows/build.yml',
  nodes:{
- prep:[0,0,'process','Get ready','newest main, install','script','Fetches the project and installs what it needs. Work that already has a branch gets the newest main merged in first, so Claude only sorts out what clashes.','scripts/prepare.sh'],
+ prep:[0,0,'process','Get ready','newest main, install','script','Fetches the project and installs what it needs. Work that already has a branch gets the newest main merged in first, so Claude only sorts out what really clashes. Different items in the backlog never do.','scripts/prepare.sh'],
  job:[0,2,'if','Which job?','','script','Already decided by "What needs doing?".',D],
  bu:[1,0,'process','Build an item','up to 50 minutes','claude','Plans, builds, tests, writes the UAT if you asked for one, and updates the backlog. It saves as it goes.',SK+'ship/SKILL.md'],
  fin:[1,1,'process','Finish an item','','claude','Reads what the earlier run left and carries on.',SK+'ship/SKILL.md'],
@@ -153,7 +153,7 @@ review:{up:'loop',title:'Tests and review',intro:'Two gates. Machines check firs
  nodes:{
  pr:[0,0,'doc','Pull request','','claude','Opened by the run that did the work.'],
  ck:[1,0,'if','Project\'s own\nchecks pass?','','script','Tests and browser checks that belong to the project.','templates/.github/workflows/pr.yml'],
- u:[2,0,'if','UAT ready, if\nit needs one?','','script','A missing or half-written UAT goes straight back, before any Claude is used.','scripts/check-uat.sh'],
+ u:[2,0,'if','UAT ready, if\nit needs one?','','script','A missing or half-written UAT goes straight back, before any Claude is used. So does a backlog that is not in the format the loop can read.','scripts/check-uat.sh'],
  rd:[2,1,'process','Second Claude\nreads it','read-only','claude','It decides what "done" should mean before reading how the change describes itself. It looks at screenshots too, and it can\'t change anything.'],
  v:[2,2,'if','Good to\nmerge?','','claude','Only real problems stop a merge. Smaller notes are kept for your next playtest.'],
  bk:[1,2,'process','Post what\'s wrong','','script','The review shows up on the pull request. For failed checks, the log is there.','scripts/post-review.sh'],
@@ -167,7 +167,7 @@ merge:{up:'loop',title:'Merge',intro:'A plain script merges what passed. Anythin
  au:[1,0,'if','Auto-merge\non?','','script','A project can turn it off, and then you merge everything yourself.'],
  ru:[2,0,'if','Touches its\nown rules?','','script','That means .github, .claude or CLAUDE.md. An interview idea may only change the backlog and plans. A branch name the loop does not know comes to you as well.'],
  h:[1,1,'doc','Handed to you','you are assigned','you','Being assigned is what sends you the notification.'],
- g:[2,1,'if','GitHub\naccepts it?','','script','It merges exactly the version that was reviewed. If it conflicts, the next run fixes that.'],
+ g:[2,1,'if','GitHub\naccepts it?','','script','It merges exactly the version that was reviewed. If only neighboring rows in the backlog are in the way, a script merges those item by item. For any other conflict, the next run fixes it.'],
  d:[2,2,'end','Merged','','script','Three things follow.'],
  s:[0,3,'process','Update the\nlive site','','script','Only if the project has one.','.github/workflows/review.yml'],
  u:[1,3,'doc','Open the UAT,\nask questions','','script','A UAT for "ask me" items, and an issue for anything only you can answer.','scripts/ask-user.sh'],n:to(2,3,'The loop','next run')
