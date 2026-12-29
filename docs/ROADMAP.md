@@ -32,6 +32,8 @@ as often as `every` in `policy.json` says.
 - Merging the backlog item by item. Replaying
   [Scheddy #129](https://github.com/kirktobridge/scheddy/pull/129), a conflict that took a Claude
   run to fix, gives the right rows. No real run has used it yet
+- Landing only what was tested together with the newest `main`, and checking again when it moved.
+  Tested with a real git repo that stands in for GitHub, four changes at a time
 - Chats looking for earlier answers, for open work that an idea would undo, and for what the loop
   isn't allowed to do
 - Going back with the Release button, and Release refusing a version that doesn't fit
@@ -47,6 +49,24 @@ again with the release script, and GitHub refusing to start a run for each misma
 Release looks for.
 
 ## Next, in order
+
+**A backlog that can't collide**, OK'd by the owner on 2026-12-29, in steps that each ship alone:
+
+1. Safe landing, with today's table. Built, see above.
+2. One file per item, with numbers given out when a change lands, dependencies a script checks,
+   and the owner's own order first. `docs/BACKLOG.md` stays, written by a script. Off until a
+   project turns it on.
+3. Convert Scheddy with one setting: the next run without open work does it, and changes nothing
+   unless every item came through. Right after 1 and 2 worked for real.
+4. Compare new ideas by meaning with everything on the newest `main`, faster holds, and a notice
+   to the builder when a plan is older than something it depends on.
+5. Remove the code for merging tables.
+
+His choices: a chat refuses to drop what another item needs, and with nobody there the other item
+gets a question. His order comes first, then bugs, then what unblocks the most, then small before
+large. What looks like a duplicate is saved on hold with a question, never merged or dropped.
+
+After that:
 
 1. **First real playtest**: Start on
    [Scheddy #44](https://github.com/kirktobridge/scheddy/issues/44), once its backlog
@@ -96,8 +116,11 @@ Parked: a [private live view](BRAIN.md), and a daily check-in that books feedbac
 - **Feedback counts as sorted only when a script saw it saved.** Claude's own comment used to be
   enough, and it once said "recorded" while its push had been refused. Now a script pushes, replies
   and leaves a mark, and the `triaged` label depends on that.
-- **The backlog stays one table, and a script merges it by item.** One file per item would avoid
-  conflicts too, but everything that reads the backlog would have to change.
+- **One script puts everything on `main`, and GitHub's refusal is the lock.** A push only works if
+  `main` didn't move. GitHub's own waiting line (a concurrency group) drops the job that waited
+  longest, and restarting a pull request's checks tests the old version again, so neither would do.
+- **The backlog becomes one file per item.** Merging one table by item can't see that two items
+  belong together, or hand out numbers. This replaces the earlier choice to keep one table.
 - **The loop never edits workflow files.** That would take a stronger key. It opens one
   issue instead.
 - **Claude judges whether the map is still right, scripts only ask.** Checks on what it says

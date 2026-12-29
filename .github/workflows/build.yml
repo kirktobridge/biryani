@@ -163,11 +163,42 @@ jobs:
           cache: npm
       - name: Install everything Claude needs
         id: ready
-        if: steps.go.outputs.mode != 'stop'
+        if: steps.go.outputs.mode != 'stop' && steps.go.outputs.mode != 'recheck'
         env:
           MODE: ${{ steps.go.outputs.mode }}
           BRANCH: ${{ steps.pick.outputs.branch }}
         run: $BIRYANI/scripts/prepare.sh
+
+      # It passed, but main moved before it could be merged. No Claude.
+      - name: Check a pull request again together with the newest main, and merge it
+        id: recheck
+        if: steps.go.outputs.mode == 'recheck'
+        timeout-minutes: 45
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ steps.pick.outputs.pr }}
+          SHA: ${{ steps.pick.outputs.sha }}
+          BRANCH: ${{ steps.pick.outputs.branch }}
+        run: $BIRYANI/scripts/recheck.sh
+      # What review.yml does after a merge.
+      - name: Update the live site
+        if: steps.recheck.outputs.sha != '' && steps.settings.outputs.live_workflow != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LIVE_WORKFLOW: ${{ steps.settings.outputs.live_workflow }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$LIVE_WORKFLOW/dispatches" -f ref=main --silent ||
+            echo '::warning::Could not update the live site.'
+      - name: Open the UAT, and ask what only you can answer
+        if: steps.recheck.outputs.sha != ''
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ steps.pick.outputs.pr }}
+          MERGED: ${{ steps.recheck.outputs.sha }}
+          SITE: ${{ steps.settings.outputs.site }}
+          NOTE: ${{ steps.settings.outputs.note }}
+        run: $BIRYANI/scripts/ask-user.sh
 
       - name: Build an item
         if: steps.go.outputs.mode == 'new' || steps.go.outputs.mode == 'resume'
@@ -375,7 +406,7 @@ jobs:
       # next run after that. A failed or cancelled run never gets here, so those wait
       # for the timer.
       - name: Start the next run
-        if: success() && (steps.save.outputs.saved == 'yes' || steps.confirm.outputs.carry_on == 'yes')
+        if: success() && (steps.save.outputs.saved == 'yes' || steps.confirm.outputs.carry_on == 'yes' || steps.recheck.outputs.carry_on == 'yes')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

@@ -12,6 +12,9 @@ fi
 if ! jq -e '(.commands // []) | all(test("^[A-Za-z0-9 _./:@=-]+$"))' "$file" > /dev/null; then
   echo '::error::"commands" in .github/biryani.json may only use letters, digits, spaces and _./:@=-'; exit 1
 fi
+if ! jq -e '(.checks // []) | type == "array" and all(type == "string" and test("^[^\n]*[^[:space:]][^\n]*$"))' "$file" > /dev/null; then
+  echo '::error::"checks" in .github/biryani.json must be a list of commands.'; exit 1
+fi
 {
   jq -r '
     "node=\(.node // "")",

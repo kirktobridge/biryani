@@ -79,6 +79,7 @@ What goes in `.github/biryani.json`:
 | `node` | Node version to install. Leave it out for other languages |
 | `setup` | Commands that install what the project needs |
 | `commands` | Commands Claude may run by itself. Include your tests and, if you can, one that drives the app in a headless browser: the more it can check, the less is left for you |
+| `checks` | The commands that the `checks` job in `pr.yml` runs, after `setup`. If `main` changes before a pull request is merged, Biryani runs them again on both together. Keep the two the same |
 | `always_block` | Changes the reviewer must never let through |
 | `site` | Address of the live app, for UAT and playtest issues |
 | `live_workflow` | Workflow file that publishes the app, started after each merge |

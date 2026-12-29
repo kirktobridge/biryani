@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Decides what this run should do. No Claude here, so finding nothing costs nothing.
-# Writes mode=stop|fix|review|resume|triage|new|ask (and what goes with it) to
+# Writes mode=stop|fix|review|recheck|resume|triage|new|ask (and what goes with it) to
 # GITHUB_OUTPUT, and what it collected (feedback.md, notes.md, ...) to RUNNER_TEMP.
 set -e
 repo="repos/$GITHUB_REPOSITORY"
@@ -124,6 +124,14 @@ if [[ -n "$pr" && -z "$stuck_pr" ]]; then
       if (( attempt < MAX_ROUNDS )); then out mode=review; out "run=$run"; exit 0; fi
       failed=1
     fi
+  fi
+
+  # It passed, but main had moved. merge.sh or recheck.sh said what that means.
+  if [[ "$state" != dirty && "$failed" == 0 && "$unfinished" == no ]]; then
+    mark=$(gh api --paginate "$repo/issues/$pr/comments?per_page=100" --jq \
+      ".[] | select(.user.login == \"github-actions[bot]\") | .body // \"\" | scan(\"<!-- biryani:(recheck|send-back) $sha -->\")[]" | tail -1)
+    if [[ "$mark" == recheck ]]; then out mode=recheck; out "pr=$pr"; out "branch=$branch"; out "sha=$sha"; exit 0; fi
+    if [[ "$mark" == send-back ]]; then failed=1; fi
   fi
 
   if [[ "$state" != dirty && "$failed" == 0 && "$unfinished" == no ]]; then

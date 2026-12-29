@@ -4,6 +4,7 @@
   "node": 24,
   "setup": ["npm ci"],
   "commands": ["npm test", "npm run build"],
+  "checks": ["npm test"],
   "always_block": [],
   "site": "",
   "live_workflow": "",
