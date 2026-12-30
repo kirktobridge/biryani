@@ -162,6 +162,7 @@ jobs:
           MAX_USAGE: ${{ steps.settings.outputs.max_usage }}
           MODE: ${{ steps.pick.outputs.mode }}
           REVIEW_RUN: ${{ steps.pick.outputs.run }}
+          USAGE_READING: ${{ vars.CLAUDE_USAGE }} # the project's own, set by scripts/timer.py
         run: $BIRYANI/scripts/check-usage.sh
 
       - uses: actions/checkout@v6

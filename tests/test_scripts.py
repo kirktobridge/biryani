@@ -162,6 +162,16 @@ go=lambda r,o,l,t:o==['mode=new']; no=lambda r,o,l,t:r.returncode==0 and o==['mo
 usage(G,'16/14','allowed',16,14,go); usage(G,'69/69','allowed',69,69,go); usage(G,'70/1','allowed',70,1,no); usage(G,'1/85','allowed_warning',1,85,no)
 usage(G,'rejected','rejected',100,5,no); usage(G,'warning no pct','allowed_warning','','',no)
 usage(G,'manual 90','allowed',90,5,go,GITHUB_EVENT_NAME='workflow_dispatch',BY_HAND='true'); usage(G,'manual rejected','rejected',100,5,no,GITHUB_EVENT_NAME='workflow_dispatch',BY_HAND='true')
+# The home server's reading (USAGE_READING), and when it doesn't count. The stand-in for Claude says 42%.
+import time
+CU="mkdir -p claude-usage/node_modules/.bin; cat > claude-usage/node_modules/.bin/claude <<'X'\n#!/bin/bash\ntouch asked; echo '"+json.dumps({'type':'rate_limit_event','rate_limit_info':{'status':'allowed','unifiedWindows':{'five_hour':{'utilization':.42},'seven_day':{'utilization':.42}}}})+"'\nX\nchmod +x claude-usage/node_modules/.bin/claude\n"+script('claude-usage')
+def reading(name,value,*want): res.append(run(CU,'usage: '+name,[],{'USAGE_READING':value},want=lambda r,o,l,t:r.stdout.split()==list(want) and os.path.exists(t+'/claude-usage/empty/asked')==(want[0]=='read_by=claude')))
+asked=('read_by=claude','status=allowed','five_hour=42','week=42'); at=lambda ago:f'at={int(time.time())-ago}'
+reading("the server's, for free",f'five_hour=12 week=34 {at(240)}','read_by=server','status=allowed','five_hour=12','week=34')
+reading("the server's, limit reached",f'five_hour=100 week=34 {at(10)}','read_by=server','status=rejected','five_hour=100','week=34')
+reading('none from the server: asks Claude','',*asked)
+for n_,v_ in (('too old',f'five_hour=1 week=1 {at(1000)}'),('from the future',f'five_hour=1 week=1 {at(-9999)}'),('half',f'five_hour=1 {at(1)}'),('nonsense','$(touch /tmp/x)')): reading(n_+': asks Claude',v_,*asked)
+
 # No reading: automatic runs skip, and the owner hears about it the second time.
 NR=lambda *a:[('labels=no-usage-reading',list(a))]
 usage(G,'no reading: skips, leaves an issue',"unknown",'','',lambda r,o,l,t:no(r,o,l,t) and 'title=Claude usage could not be read' in l and 'assignees[]' not in l and '@o' not in l,NR())
@@ -695,6 +705,30 @@ for x in('{oops','[]','{}'): r=tick(d,'10:30:00',x); tell(f'timer: policy.json i
 r=tick(fresh(),'10:00:00','{oops'); tell('timer: no policy.json at all: starts nothing',r[0]==[] and r[1] not in(0,None),r)
 r=tick(fresh(),'10:00:00',one(every=30),key=''); tell('timer: no key',r[0]==[] and 'no key' in str(r[1]),r)
 d=fresh(); r=tick(d,'10:00:00',one(every=30),args=['--check'],key=''); tell('timer: --check starts nothing',r[0]==[] and 'due now' in r[2] and not (d/'last-starts.json').exists(),r)
+
+# The timer reading usage: Claude Code in its folder, answering /usage.
+class Vars(Hub):
+    known=set(); refuse=None
+    def do_PATCH(s):
+        body=json.loads(s.rfile.read(int(s.headers['Content-Length']))); Vars.calls.append((s.command,s.path,body))
+        s.send_response(Vars.refuse or (204 if s.path in Vars.known else 404)); s.end_headers()
+    def do_POST(s):
+        if '/variables' not in s.path: Vars.calls.append(('start',s.path,None)); return Hub.do_POST(s)
+        body=json.loads(s.rfile.read(int(s.headers['Content-Length']))); Vars.calls.append((s.command,s.path,body)); Vars.known.add(s.path+'/'+body['name']); s.send_response(201); s.end_headers()
+hub=HTTPServer(('127.0.0.1',0),Vars); threading.Thread(target=hub.serve_forever,daemon=True).start()
+SAYS='Current session: 12% used \u00b7 resets 5pm (UTC)\nCurrent week (all models): 34.6% used \u00b7 resets Jan 2\nCurrent week (Sonnet only): 90% used'
+def signed_in(says,d=None):
+    d=d or fresh(); (d/'.local/bin').mkdir(parents=True,exist_ok=True); c=d/'.local/bin/claude'; (d/'says').write_text(says)
+    c.write_text('#!/bin/bash\necho "$HOME|${GH_TOKEN-none}|$*" > "$HOME/called"; cat "$HOME/says"\n'); c.chmod(0o755); return d
+Vars.calls=[]; d=signed_in(SAYS); r=tick(d,'10:00:00',one(every=30)); V_='/repos/o/r/actions/variables'
+tell('timer usage: saved in the project, before it starts',[c[:2] for c in Vars.calls]==[('PATCH',V_+'/CLAUDE_USAGE'),('POST',V_),('start','/repos/o/r/actions/workflows/build-next.yml/dispatches')] and Vars.calls[1][2]=={'name':'CLAUDE_USAGE','value':'five_hour=12 week=34 at=1798452000'} and r[1]==0,(Vars.calls,r))
+tell('timer usage: asks /usage, and Claude never gets the key',(d/'called').read_text().startswith(f'{d}|none|-p /usage '),(d/'called').read_text())
+Vars.calls=[]; r=tick(d,'10:05:00'); tell('timer usage: every time, also without a start, and quietly',[c[0] for c in Vars.calls]==['PATCH'] and r[2]=='',(Vars.calls,r))
+Vars.calls=[]; signed_in('Usage: 0 input, 0 output',d); r=tick(d,'10:30:00'); tell('timer usage: signed out: says so, saves nothing, still starts',[c[0] for c in Vars.calls]==['start'] and 'still signed in' in r[2] and r[1]==0,(Vars.calls,r))
+r=tick(d,'10:35:00'); tell('timer usage: signed out: said once',r[2]=='',r)
+Vars.refuse=403; r=tick(signed_in(SAYS),'10:00:00',one(every=30)); tell('timer usage: the key may not: says so, still starts',r[0]==['o/r'] and 'no Variables access' in r[2] and r[1]==0,r); Vars.refuse=None
+Vars.calls=[]; r=tick(signed_in(SAYS),'10:00:00',one(every=30),args=['--check'],key=''); tell('timer usage: --check shows it, and saves nothing','12% of the 5-hour limit, 34% of the weekly' in r[2] and not Vars.calls,(Vars.calls,r))
+Vars.calls=[]; tick(signed_in(SAYS),'10:00:00',{'projects':{'o/p':{'every':30,'paused':True},'o/q':{}}}); tell('timer usage: only projects it starts',Vars.calls==[],Vars.calls)
 
 # server/biryani-timer.sh: what lives on the home server.
 def server(d,url,args=''): return subprocess.run(['bash','-c',f'{d}/biryani-timer.sh {args}'],env={**os.environ,'TIMER_URL':url,'GH_TOKEN':''},text=True,capture_output=True)

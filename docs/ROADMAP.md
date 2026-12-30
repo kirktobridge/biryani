@@ -27,6 +27,8 @@ file each, and the first one finished that way ([#160](https://github.com/kirkto
 
 - Ticking **Start** on a playtest, its Q&A, and building pausing until it's closed
 - Waiting at 70% usage
+- The home server reading usage for free. Not tried yet: a real login on the server, the key
+  saving the variable, and a run reading it through the shared workflow
 - Skipping a turn when usage can't be read, and telling the owner the second time
 - Stopping to ask for help after repeated failures
 - The feedback form
