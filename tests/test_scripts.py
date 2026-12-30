@@ -797,6 +797,24 @@ Vars.refuse=403; r=tick(signed_in(SAYS),'10:00:00',one(every=30)); tell('timer u
 Vars.calls=[]; r=tick(signed_in(SAYS),'10:00:00',one(every=30),args=['--check'],key=''); tell('timer usage: --check shows it, and saves nothing','12% of the 5-hour limit, 34% of the weekly' in r[2] and not Vars.calls,(Vars.calls,r))
 Vars.calls=[]; tick(signed_in(SAYS),'10:00:00',{'projects':{'o/p':{'every':30,'paused':True},'o/q':{}}}); tell('timer usage: only projects it starts',Vars.calls==[],Vars.calls)
 
+# Room again after a limit: one extra start.
+SAY=lambda a,b:f'Current session: {a}% used\nCurrent week (all models): {b}% used'
+def rounds(*steps,**k):
+    d=fresh(); got=[]
+    for at_,says,code in steps: signed_in(says,d); r=tick(d,at_,one(every=60,**k),code=code); got.append((r[0]==['o/r'] and code==204,'room again' in r[2]))
+    return got
+N_,X_,Y_=(False,False),(True,False),(True,True)
+for n,want,got in (
+    ('one extra start, and only one',[X_,N_,Y_,N_],rounds(('10:00:00',SAY(80,5),204),('10:05:00',SAY(75,5),204),('10:10:00',SAY(2,5),204),('10:15:00',SAY(3,5),204))),
+    ('the weekly limit counts too',[X_,N_,Y_],rounds(('10:00:00',SAY(5,90),204),('10:05:00',SAY(0,70),204),('10:10:00',SAY(0,0),204))),
+    ('never full, no extra start',[X_,N_],rounds(('10:00:00',SAY(69,5),204),('10:05:00',SAY(2,5),204))),
+    ('no reading is not room',[X_,N_,Y_],rounds(('10:00:00',SAY(80,5),204),('10:05:00','oops',204),('10:10:00',SAY(2,5),204))),
+    ('a failed extra start is tried again',[X_,N_,Y_],rounds(('10:00:00',SAY(80,5),204),('10:05:00',SAY(2,5),500),('10:10:00',SAY(2,5),204))),
+    ('its normal turn is not started twice',[X_,Y_,N_],rounds(('10:00:00',SAY(80,5),204),('11:00:00',SAY(2,5),204),('11:05:00',SAY(2,5),204))),
+    ("the project's own limit",[X_,N_,Y_],rounds(('10:00:00',SAY(45,5),204),('10:05:00',SAY(40,5),204),('10:10:00',SAY(39,5),204),max_usage=40)),
+    ('a typo never lifts the limit',[X_,Y_],rounds(('10:00:00',SAY(75,5),204),('10:05:00',SAY(2,5),204),max_usage='90'))):
+    tell('timer room: '+n,got==want,(got,want))
+
 # server/biryani-timer.sh: what lives on the home server.
 def server(d,url,args=''): return subprocess.run(['bash','-c',f'{d}/biryani-timer.sh {args}'],env={**os.environ,'TIMER_URL':url,'GH_TOKEN':''},text=True,capture_output=True)
 d=fresh(); shutil.copy(ROOT+'/server/biryani-timer.sh',d); (d/'key').write_text('secret-key\n'); (d/'web.json').write_text(json.dumps(one(every=30))); os.environ['POLICY_URL']=(d/'web.json').as_uri(); good='file://'+ROOT+'/scripts/timer.py'; Hub.code=204
