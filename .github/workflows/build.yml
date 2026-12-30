@@ -381,6 +381,13 @@ jobs:
             Always write .feedback/reply.md, a comment for the user: a short list of what
             became of each piece of feedback, including anything you left out and why.
 
+            Always write .feedback/missed.md too. It keeps score of the reviews, so be fair: list
+            what the user found wrong with a finished item that whoever reviewed it could have
+            pointed at then, one line each: B-12 | looks | the button is huge on a phone.
+            Write "looks" if it could be seen in a picture, and "works" for anything else that didn't do what the
+            item asked for. Leave out new wishes, changes of mind, questions, and what only the user could
+            know, such as their own data. Nothing to list? Then just write: none
+
             Last, run exactly this, by itself and with nothing added:
             ${{ env.BIRYANI }}/scripts/save-triage.sh
             It commits, pushes, opens the pull request and posts your reply, so don't do
@@ -456,6 +463,15 @@ jobs:
           START: ${{ steps.ready.outputs.start }}
           ISSUE: ${{ steps.pick.outputs.issue }}
         run: $BIRYANI/scripts/confirm.sh
+
+      # How often reviews send something back, and what they let through. No Claude.
+      - name: Keep score
+        if: steps.go.outputs.mode == 'triage'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          { echo '### Score of the reviews'; echo; "$BIRYANI/scripts/score.sh"; } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Remember a failure
         if: failure() && env.BIRYANI != ''

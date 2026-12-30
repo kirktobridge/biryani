@@ -52,6 +52,9 @@ file each, and the first one finished that way ([#160](https://github.com/kirkto
 - A separate look at the pictures that only says which criteria are broken, a script that decides what
   goes back, and measuring what is cut off, overlaps or can't be reached. Tried on past changes: it
   caught the stray box, the huge button and the wide panels, and sent back 1 in 12 of what he liked
+- Opening the same list of screens in both versions, the builder comparing them before it opens the
+  pull request, the score of the reviews, and the warning when screen code changed but no picture did.
+  Tried on nine past changes: see [VISUAL-REVIEW.md](VISUAL-REVIEW.md#the-first-release-tried-on-past-changes)
 - Going back with the Release button, and Release refusing a version that doesn't fit
 - The one issue when a project is behind
 - Claude being started on a pull request that has no stamp for [the map](map). The hook that

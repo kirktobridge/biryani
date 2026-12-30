@@ -345,6 +345,7 @@ pick('unrelated check ignored',noclaude,prs=P(),chk=[{'name':'spellchecks','conc
 ST=script('settings').replace('$(dirname "$0")','$BIRYANI/scripts').replace('"$here/policy.sh"','bash "$here/policy.sh"')
 def settings(name,j,want): res.append(run(ST,name,[('biryani.json',j if isinstance(j,str) else json.dumps(j))],want=lambda r,o,l,t:want(r,open(t+'/out').read() if os.path.exists(t+'/out') else '')))
 settings('settings: full',{'node':24,'commands':['npm test','npm run build'],'always_block':['a wider\nscope'],'site':'https://s/','live_workflow':'live.yml'},lambda r,x:r.returncode==0 and 'node=24\n' in x and '/scripts/check-uat.sh),Bash(npm test),Bash(npm run build)"\n--disallowedTools "Bash(gh pr merge' in x and 'rules<<BIRYANI_END\n- a wider scope\nBIRYANI_END' in x and 'max_usage=70' in x)
+settings('settings: Claude may compare the screens, if there are any',{'screens':'v.cjs','commands':['npm test']},lambda r,x:'check-uat.sh),Bash(node .github/biryani/screens.cjs --compare),Bash(npm test)"' in x)
 settings('settings: empty is fine',{},lambda r,x:r.returncode==0 and 'node=\n' in x and '/scripts/check-uat.sh)"\n' in x)
 settings('settings: not JSON','{oops',lambda r,x:r.returncode==1 and x=='')
 settings('settings: unsafe command',{'commands':['npm test),Bash(rm *']},lambda r,x:r.returncode==1 and x=='')
@@ -500,23 +501,29 @@ r,o=syncf(d:=project({**SET,'screens':'views.cjs'})); tell('sync files: the scre
 # ---- screens.cjs, with a stand-in for the browser ----
 import socket
 BROWSER="""exports.chromium={launch:async()=>({close:async()=>{},newContext:async(c)=>{const p={c,url:'',wait:0}
-const page={state:p,on(k,f){p[k]=f},setDefaultTimeout(){},clock:{setFixedTime:async(d)=>{p.now=d.toISOString()}},goto:async(u)=>{p.url=u},evaluate:async()=>p.url.includes('cut')?['Text is cut off: p "x"']:[],
+const page={state:p,on(k,f){p[k]=f},setDefaultTimeout(){},clock:{setFixedTime:async(d)=>{p.now=d.toISOString()}},goto:async(u)=>{p.url=u;p.body=await (await fetch(u)).text()},evaluate:async()=>p.url.includes('cut')&&p.body!=='OLD'?['Text is cut off: p "x"']:[],
 getByText:(t)=>({filter:()=>({count:async()=>+(t==='Hello')})}),locator:()=>({innerText:async()=>p.url.includes('blank')?' ':'Hello'}),
-screenshot:async({path,fullPage})=>require('fs').writeFileSync(path,JSON.stringify({now:p.now,url:p.url,fullPage,...c}))}
+screenshot:async({path,fullPage})=>require('fs').writeFileSync(path,JSON.stringify({now:p.now,url:p.url,body:p.body,fullPage,...c}))}
 return {newPage:async()=>page,close:async()=>{}}},
 newPage:async()=>{const had={};return {close:async()=>{},evaluate:async(f,{name,after})=>{if(had[after])return {like:[had[after]]};had[after]=name;return {count:1,picture:after}}}}})}"""
-def screens(name,views,ok,more='',env={},settings={'screens':'views.cjs'},busy=False,main=None):
+# main: its own list of views, its settings, and what is different about its views file. Pages with
+# an x in their address look different in main.
+def screens(name,views,ok,more='',env={},settings={'screens':'views.cjs'},busy=False,main=None,args=(),touch=()):
     if ONLY not in 'screens: '+name: return
     d=Path(tempfile.mkdtemp()); (d/'.github').mkdir(); shutil.copytree(f'{ROOT}/synced/.github/biryani',d/'.github/biryani')
     (d/'.github/biryani.json').write_text(json.dumps(settings)); (d/'mods/playwright').mkdir(parents=True); (d/'mods/playwright/index.js').write_text(BROWSER)
     with socket.socket() as s: s.bind(('127.0.0.1',0)); port=s.getsockname()[1]
-    (d/'app.cjs').write_text(f"require('http').createServer((q,a)=>a.end('app')).listen({port},'127.0.0.1')"); url=f'http://127.0.0.1:{port}/'
+    (d/'app.cjs').write_text(f"require('http').createServer((q,a)=>a.end(q.url.includes('x')?'NEW':'app')).listen({port},'127.0.0.1')"); url=f'http://127.0.0.1:{port}/'
     (d/'views.cjs').write_text("module.exports={serve:'node app.cjs',url:'%s',now:'2027-01-05T10:00:00Z',%s views:%s}"%(url,more,views)); (d/'screenshots').mkdir(); (d/'screenshots/old.png').write_text('')
     if main:
-        old,mainset=main; now=(d/'views.cjs').read_text(); (d/'views.cjs').write_text(now[:now.index(' views:')]+' views:'+old+'}'); (d/'.github/biryani.json').write_text(json.dumps(mainset)); (d/'.gitignore').write_text('screenshots\nmods\n')
-        sh('git init -q -b main .; '+IDENT+' git add -A; git commit -qm main; git checkout -qb change',d); (d/'views.cjs').write_text(now); (d/'.github/biryani.json').write_text(json.dumps(settings))
+        old,mainset,*other=main; now=(d/'views.cjs').read_text(); (d/'views.cjs').write_text(now[:now.index(more+' views:') if other else now.index(' views:')]+''.join(other)+' views:'+old+'}'); (d/'.github/biryani.json').write_text(json.dumps(mainset)); (d/'.gitignore').write_text('screenshots\nmods\n')
+        app=(d/'app.cjs').read_text(); (d/'app.cjs').write_text(app.replace('NEW','OLD'))
+        sh('git init -q -b main .; '+IDENT+' git add -A; git commit -qm main; git checkout -qb change',d); (d/'views.cjs').write_text(now); (d/'app.cjs').write_text(app); (d/'.github/biryani.json').write_text(json.dumps(settings))
+        for f_ in touch: (d/f_).parent.mkdir(parents=True,exist_ok=True); (d/f_).write_text('x')
+        sh('git add -A',d)
         sh('git commit -qam change; git checkout -q main; git merge -q --no-ff change -m both',d); (d/'mods/tmp').mkdir()
         (d/'mods/event').write_text(json.dumps({'pull_request':{'head':{'sha':sh('git rev-parse change',d)},'base':{'sha':'0'*40}}})); env={'GITHUB_EVENT_NAME':'pull_request','GITHUB_EVENT_PATH':str(d/'mods/event'),'TMPDIR':str(d/'mods/tmp'),**env}
+        if args: sh('git update-ref refs/remotes/origin/main main^1',d); env['GITHUB_EVENT_NAME']='workflow_dispatch'
     else: env={'GITHUB_EVENT_NAME':'',**env}
     other=subprocess.Popen(['node','app.cjs'],cwd=d) if busy else None
     try:
@@ -524,7 +531,7 @@ def screens(name,views,ok,more='',env={},settings={'screens':'views.cjs'},busy=F
             for _ in range(100):
                 try: socket.create_connection(('127.0.0.1',port),1).close(); break
                 except OSError: time.sleep(.05)
-        r=subprocess.run(['node',SCREENS],cwd=d,env={**os.environ,'NODE_PATH':str(d/'mods'),**env},text=True,capture_output=True,timeout=60)
+        r=subprocess.run(['node',SCREENS,*args],cwd=d,env={**os.environ,'NODE_PATH':str(d/'mods'),**env},text=True,capture_output=True,timeout=60)
     finally:
         if other: other.kill(); other.wait()
     try: socket.create_connection(('127.0.0.1',port),1).close(); left=True
@@ -551,14 +558,27 @@ screens('a name that is a path is refused',f"[{V('../a')}]",lambda r,p:r.returnc
 screens('an old app that still runs is not checked by mistake',f"[{V('a')}]",lambda r,p:r.returncode==1 and 'already runs' in r.stderr,busy=True)
 screens('an app that does not start: says why',f"[{V('a')}]",lambda r,p:r.returncode==1 and 'did not start' in r.stderr and 'no such app' in r.stderr,more="serve:'echo no such app; exit 1',")
 screens('no list of views: says so',f"[{V('a')}]",lambda r,p:r.returncode==1 and '"screens"' in r.stderr,settings={})
-ON={'screens':'views.cjs'}; only=lambda p:{k for k in p if k.startswith('changed/') and k!='changed/found.json'}
-screens('compared with main: new, changed once, lookalike, same and gone',f"[{V('a',"path:'2'")},{V('b',"path:'2'")},{V('c')},{V('n',"path:'3'")}]",
-    lambda r,p:r.returncode==0 and only(p)=={'changed/list.md','changed/a.png','changed/n.png'} and 'changed/a.png`: before and after. The same shows in b' in p['changed/list.md'] and 'changed/n.png`: a new view' in p['changed/list.md'] and '2 changed, 1 new, 1 gone' in r.stdout and p['changed/list.md'].rstrip().endswith('- old') and set(p)-only(p)-{'changed/found.json'}=={'a.png','b.png','c.png','n.png'},
-    main=(f"[{V('a',"path:'1'")},{V('b',"path:'1'")},{V('c')},{V('old')}]",ON))
-screens('what is broken: listed, and only what is new is kept',f"[{V('a',"path:'cut'")},{V('b')}]",lambda r,p:r.returncode==0 and 'Worth a look' in r.stdout and 'Text is cut off: p "x" (a)' in r.stdout and json.loads(p['changed/found.json'])==[{'view':'a','what':'Text is cut off: p "x"'}],main=(f"[{V('a')}]",ON))
-screens('what is broken: main had it too',f"[{V('a',"path:'cut'")}]",lambda r,p:json.loads(p['changed/found.json'])==[],main=(f"[{V('b',"path:'cut'")}]",ON))
-screens('compared with main: nothing looks different',f"[{V('a')}]",lambda r,p:r.returncode==0 and only(p)=={'changed/list.md'} and 'Nothing looks different' in p['changed/list.md'],more='/**/',main=(f"[{V('a')}] /* old */",ON))
-screens('compared with main: at most 20, and says what is left out','['+','.join(V(f'v{n}') for n in range(10,33))+']',lambda r,p:r.returncode==0 and len(only(p))==21 and p['changed/list.md'].count('- `screenshots/v')==3 and '3 left out' in r.stdout,main=(f"[{V('a')}]",ON))
+ON={'screens':'views.cjs'}; only=lambda p:{k for k in p if k.startswith('changed/') and not k.endswith('.json')}
+li=lambda p:p['changed/list.md']; new_=lambda p:json.loads(p['changed/new.json'])
+screens('compared with main: changed once, lookalike, same and gone',f"[{V('a',"path:'x'")},{V('b',"path:'x'")},{V('c')}]",
+    lambda r,p:r.returncode==0 and only(p)=={'changed/list.md','changed/a.png'} and 'changed/a.png`: before and after. The same shows in b' in li(p) and '2 changed, 0 new, 1 gone' in r.stdout and li(p).rstrip().endswith('- old') and new_(p)==[] and {k for k in p if '/' not in k}=={'a.png','b.png','c.png'},
+    main=(f"[{V('a',"path:'x'")},{V('b',"path:'x'")},{V('c')},{V('old')}]",ON))
+screens('the same list: a renamed view still has a before',f"[{V('fresh',"path:'x'")}]",lambda r,p:'changed/fresh.png`: before and after' in li(p) and '1 changed, 0 new, 1 gone' in r.stdout and li(p).rstrip().endswith('- stale') and new_(p)==[],main=(f"[{V('stale',"path:'x'")}]",ON))
+screens('the same list: a new view of something that did not change',f"[{V('a')},{V('b')}]",lambda r,p:only(p)=={'changed/list.md'} and '## New views that look the same in main\n\n- b\n' in li(p),main=(f"[{V('a')}]",ON))
+screens('the same list: a text that main lacks is no reason to have no before',f"[{V('n',"path:'x',expect:['Hello']")}]",lambda r,p:r.returncode==0 and 'n.png`: before and after' in li(p),main=(f"[{V('a')}]",ON),more="act:async(page,v,{fail})=>{if(page.state.body==='OLD')fail('two columns')},")
+STEPS="act:async(page,v)=>{if(v.name==='n'&&page.state.body==='OLD')throw new Error('no such button')},"
+screens('the same list: steps that main lacks make it a new screen, not half a picture',f"[{V('a')},{V('n',"path:'x'")}]",lambda r,p:r.returncode==0 and 'n.png`: a new view. The old version has no such screen' in li(p) and new_(p)==['n'] and '1 new' in r.stdout and 'Not in main: n: no such button' in r.stdout,more=STEPS,main=(f"[{V('a')}]",ON))
+screens("the same list: where the steps don't work, main's own do",f"[{V('n',"path:'x'")}]",lambda r,p:'n.png`: before and after' in li(p) and new_(p)==[],more=STEPS,main=(f"[{V('n',"path:'x'")}]",ON,''))
+screens('the same list: neither works, so nobody knows if it is new',f"[{V('n',"path:'x'")}]",lambda r,p:'n.png`: a new view\n' in li(p) and new_(p)==[],more=STEPS,main=(f"[{V('n',"path:'x'")}]",ON))
+screens('what is broken: listed, and only what is new is kept',f"[{V('a',"path:'xcut'")},{V('b')}]",lambda r,p:r.returncode==0 and 'Worth a look' in r.stdout and 'Text is cut off: p "x" (a)' in r.stdout and json.loads(p['changed/found.json'])==[{'view':'a','what':'Text is cut off: p "x"'}],main=(f"[{V('b')}]",ON))
+screens('what is broken: main had it too, seen by a new view',f"[{V('a',"path:'cut'")}]",lambda r,p:json.loads(p['changed/found.json'])==[],main=(f"[{V('b')}]",ON))
+screens('compared with main: nothing looks different',f"[{V('a')}]",lambda r,p:r.returncode==0 and only(p)=={'changed/list.md'} and 'Nothing looks different' in li(p) and 'Screen code' not in li(p),touch=('src/lib/sum.ts','tests/a.test.tsx','docs/x.html','.github/y.css'),main=(f"[{V('a')}]",ON))
+screens('screen code changed, but no picture did',f"[{V('a')}]",lambda r,p:r.returncode==0 and '**Screen code changed, but no picture did:** `src/App.tsx`, `src/index.css`. If' in li(p),touch=('src/App.tsx','src/index.css'),main=(f"[{V('a')}]",ON))
+screens('screen code changed, and so did a picture',f"[{V('a',"path:'x'")}]",lambda r,p:r.returncode==0 and 'Screen code' not in li(p),touch=('src/App.tsx',),main=(f"[{V('a')}]",ON))
+screens('compared with main: at most 20, and says what is left out','['+','.join(V(f'v{n}',f"path:'x{n}'") for n in range(10,33))+']',lambda r,p:r.returncode==0 and len(only(p))==21 and li(p).count('- `screenshots/v')==3 and '3 left out' in r.stdout,main=(f"[{V('a')}]",ON))
+screens('compared with main: views that were added come first','['+','.join(V(f'v{n}',f"path:'x{n}'") for n in range(10,33))+']',lambda r,p:'changed/v32.png' in li(p) and '- `screenshots/v31.png`' in li(p),main=('['+','.join(V(f'v{n}') for n in range(10,32))+']',ON))
+screens('--compare: before there is a pull request, and shows the list',f"[{V('a',"path:'xcut'")}]",lambda r,p:r.returncode==0 and 'Your change broke this, so it would be sent back:\n  Text is cut off: p "x" (a)' in r.stdout and '## Look at these\n\n- `screenshots/changed/a.png`: before and after' in r.stdout,args=('--compare',),main=(f"[{V('a')}]",ON))
+screens('--compare: what is broken in main too is not blamed on you',f"[{V('a',"path:'cut'")}]",lambda r,p:r.returncode==0 and 'cut off' not in r.stdout,args=('--compare',),main=(f"[{V('a')}]",ON))
 screens('compared with main: main has no views yet, so only a warning',f"[{V('a')}]",lambda r,p:r.returncode==0 and not only(p) and '::warning::' in r.stdout and 'no list of views' in r.stdout,main=(f"[{V('a')}]",{}))
 screens('compared with main: main is broken, so only a warning',f"[{V('a')}]",lambda r,p:r.returncode==0 and not only(p) and '::warning::' in r.stdout,main=("nonsense(",ON))
 screens('compared with main: not when a check fails',f"[{V('a',"expect:['Bye']")}]",lambda r,p:r.returncode==1 and not only(p),main=(f"[{V('b')}]",ON))
@@ -568,8 +588,8 @@ res.append(run(V_POST,'looks: notes are folded, and the round is marked',[],{**E
 # ---- judge-looks.sh ----
 import shlex
 def B(c,before='no',what='huge'): return {'criterion':c,'where':'top','what':what,'good':'small','before':before}
-def looks(name,pics,want,verdict='pass',found=None,rounds=0,look=True):
-    pre='' if found is None else f"mkdir -p screenshots/changed; printf '%s' {shlex.quote(json.dumps(found))} > screenshots/changed/found.json; "
+def looks(name,pics,want,verdict='pass',found=None,rounds=0,look=True,pre=''):
+    pre+='' if found is None else f"mkdir -p screenshots/changed; printf '%s' {shlex.quote(json.dumps(found))} > screenshots/changed/found.json; "
     env={'RESULT':json.dumps({'verdict':verdict,'summary':'S','follow_ups':['f']}),'SEND_BACK':'2','ROUNDS':str(rounds) if rounds is not None else '','LOOKS':json.dumps({'pictures':[{'name':'screenshots/changed/'+n+'.png','broken':b} for n,b in pics]}) if look else ''}
     res.append(run(pre+script('judge-looks'),'looks: '+name,[],env,want=lambda r,o,l,t:r.returncode==0 and want(json.loads(r.stdout))))
 CUT=[{'view':'a','what':'Text is cut off: p "x"'},{'view':'b','what':'Text is cut off: p "x"'}]
@@ -577,6 +597,13 @@ looks('a broken criterion goes back, once for all views',[('a',[B(1)]),('b',[B(1
 looks('taste is only noted',[('a',[B(3,what='faint <b> @you')])],lambda x:x['verdict']=='pass' and 'looks' not in x and x['notes']==['faint b you (a)'] and x['summary']=='S')
 looks('it was there before',[('a',[B(1,'yes'),B(3,'yes')])],lambda x:x['verdict']=='pass' and x['notes']==[])
 looks('not sure if it was there before',[('a',[B(1,'unknown')])],lambda x:x['verdict']=='pass')
+MADE='mkdir -p screenshots/changed; echo \'["a"]\' > screenshots/changed/new.json; '
+looks('a screen that main does not have: not sure counts as new',[('a',[B(1,'unknown')])],lambda x:x['verdict']=='changes',pre=MADE)
+looks('a screen that main does not have: a shared part was there before',[('a',[B(1,'yes')])],lambda x:x['verdict']=='pass',pre=MADE)
+looks('a new panel next to old ones with the same flaw',[('a',[{**B(1,'yes'),'part_before':'no'}])],lambda x:x['verdict']=='changes')
+looks('an old part with an old flaw',[('a',[{**B(1,'yes'),'part_before':'yes'}])],lambda x:x['verdict']=='pass')
+looks('a screen that main does not have: a part that others share',[('a',[{**B(1,'unknown'),'part_before':'yes'}])],lambda x:x['verdict']=='pass',pre=MADE)
+looks('another view that is not sure',[('b',[B(1,'unknown')])],lambda x:x['verdict']=='pass',pre=MADE)
 looks('a criterion that does not exist',[('a',[B(0)])],lambda x:x['verdict']=='pass')
 looks('nothing wrong',[('a',[])],lambda x:x=={'verdict':'pass','summary':'S','follow_ups':['f'],'notes':[]})
 looks('measured, without any pictures',[],lambda x:x['verdict']=='changes' and 'Text is cut off: p "x" (a, b). A script measured this.' in x['summary'],found=CUT,look=False)
@@ -592,6 +619,9 @@ seen('all opened',['a','changed/a'],['screenshots/changed/a.png'],'Pictures: the
 seen('a new view opened as a whole counts',['a','changed/a'],['screenshots/a.png'],'Pictures: the reviewer opened 1 of the 1 that show what changed.','x')
 seen('says which ones not, and what was left out',['changed/a','changed/b'],['screenshots/changed/a.png','src/b.png'],'Pictures: the reviewer opened 1 of the 2 that show what changed. Not opened: b. 1 more changed, but were left out because there were too many.','## Left out, because\n\n- `screenshots/c.png`\n')
 seen('nothing changed',['a'],[],'Pictures: no view looks different from `main`.','x')
+seen('nothing changed, though screen code did',['a'],[],'Pictures: no view looks different from `main`. Screen code did change: `src/App.tsx`. If anyone can see it','Nothing\n\n**Screen code changed, but no picture did:** `src/App.tsx`. If anyone can see it\n')
+seen('nothing changed, so no look and no record',['a'],[],'Pictures: no view looks different from `main`.','x',record=False)
+seen('new views that look the same do not count as left out',['changed/a'],['screenshots/changed/a.png'],'Pictures: the reviewer opened 1 of the 1 that show what changed. 1 more changed, but were left out because there were too many.','## Left out, because\n\n- `screenshots/c.png`\n\n## New views\n\n- z\n')
 seen('not compared',['a','b'],['screenshots/b.png'],'Pictures: the reviewer opened 1 of 2. They were not compared with `main`.')
 seen('no pictures, no line',[],[],'')
 seen('no record, no line',['a'],[],'',record=False)
@@ -820,16 +850,29 @@ idea('idea: again after no pull request',ROW+AGAIN,saved)
 idea('idea: topic used for something else',ROW+AGAIN+"git switch -q claude/given; sed -i 's/Trips/Trips!/' docs/BACKLOG.md",lambda r,l,q:r.returncode==1 and 'already exists with something else' in r.stderr)
 idea('idea: no pull request is not saved',ROW+'printf "#!/bin/sh\\nexit 1\\n" > ${FIX%fix}gh',lambda r,l,q:r.returncode==1 and 'HALF SAVED' in r.stderr and 'SAVED: http' not in r.stdout and there(q)!='')
 
+# ---- score.sh ----
+def C(on,at,body,who='github-actions[bot]'): return {'user':{'login':who},'created_at':at+'T12:00:00Z','issue_url':f'https://x/issues/{on}','body':body}
+BACK='### Review: changes needed\n\n'; SORT='- Done\n\n- B-17: huge <!-- biryani:missed B-17 looks -->\n- B-01: off <!-- biryani:missed B-01 works -->\n\n<!-- biryani:sorted 7 -->'
+def score(name,comments,*rows): res.append(run(script('score'),'score: '+name,[('issues/comments?',comments)],{'GITHUB_REPOSITORY':'o/r'},want=lambda r,o,l,t:r.returncode==0 and all(x in r.stdout for x in rows)))
+score('counts reviews, rounds and what was missed, per week',[C(5,'2026-12-27',BACK+'x\n\n<!-- biryani:looks -->\n'),C(5,'2026-12-28','### Review: passed\n\nx'),C(6,'2026-12-29',BACK+'x'),C(6,'2026-12-29',BACK+'main moved\n\n<!-- biryani:send-back s -->'),C(6,'2026-12-29',BACK+'The rest was not reviewed yet, because the UAT is not ready'),C(8,'2026-12-30',SORT,'claude[bot]')],
+    '| 2026-12-21 | 1 | 1 | 0 | 0 | 0 |','| 2026-12-28 | 2 | 0 | 1 | 1 | 1 |','- B-17: huge (looks, from #8)')
+score('only what the loop posted itself',[C(5,'2026-12-27','### Review: passed\n\nx','evil'),C(8,'2026-12-30',SORT,'evil'),C(5,'2026-12-27','### Review: passed','claude[bot]')],'No reviews to count yet.')
+score('nothing yet',[],'No reviews to count yet.')
+
 # ---- save-triage.sh: Claude runs it once, after sorting feedback ----
 def triage(name,do,want,prs=[],post='',branch='auto/triage-8-77'):
     d=tempfile.mkdtemp()
-    sh(f"git init -q --bare -b main r.git; git clone -q r.git w 2>/dev/null; cd w; {IDENT} mkdir -p docs/plans src .feedback; echo .feedback/ >> .git/info/exclude; echo '{IDEA}' > docs/BACKLOG.md; echo 1 > src/a; git add -A; git commit -qm base; git push -q origin HEAD:main; git switch -qc {branch}; echo '- Done' > .feedback/reply.md; printf '# docs: sort it\\n\\nThe text.\\n' > .feedback/pull-request.md",d)
+    sh(f"git init -q --bare -b main r.git; git clone -q r.git w 2>/dev/null; cd w; {IDENT} mkdir -p docs/plans src .feedback; echo .feedback/ >> .git/info/exclude; echo '{IDEA}' > docs/BACKLOG.md; echo 1 > src/a; git add -A; git commit -qm base; git push -q origin HEAD:main; git switch -qc {branch}; echo '- Done' > .feedback/reply.md; echo none > .feedback/missed.md; printf '# docs: sort it\\n\\nThe text.\\n' > .feedback/pull-request.md",d)
     q=lambda c:subprocess.run(['bash','-c',c],cwd=d+'/w',text=True,capture_output=True).stdout.strip()
     res.append(run(f'cd {d}/w; git config user.name a; git config user.email a@a\n{do}\n$BIRYANI/scripts/save-triage.sh{post}',name,[('pulls?state=all',prs),('/comments',[])],want=lambda r,o,l,t:want(r,l,q)))
 said=lambda l:'issues/8/comments' in l
 def kept(r,l,q): return r.returncode==0 and 'SAVED: https://github.com/o/r/pull/99' in r.stdout and there(q)=='refs/heads/auto/triage-8-77' and 'B-18' in q('git show origin/auto/triage-8-77:docs/BACKLOG.md') and 'title=docs: sort it' in l and said(l) and q('cat .feedback/comment.md').split('\n')==['- Done','','','Saved in https://github.com/o/r/pull/99.','','<!-- biryani:sorted 77 -->'] and q('cat .feedback/pull-request-text.md')=='The text.'
 def unsaved(word): return lambda r,l,q:r.returncode==1 and word in r.stderr and 'SAVED:' not in r.stdout and not said(l) and there(q)=='' and 'title=' not in l
 triage('sorted: saves, opens and replies',ROW,kept)
+MISSED=ROW+"printf '%s\\n' '- B-17 | looks | the button is <!-- @huge' '' 'B-01 | works | the total is off' > .feedback/missed.md; "
+triage('sorted: what a review let through is marked',MISSED,lambda r,l,q:r.returncode==0 and '\n\n**The review should have caught this before you did:**\n- B-17: the button is !-- huge <!-- biryani:missed B-17 looks -->\n- B-01: the total is off <!-- biryani:missed B-01 works -->\n\n<!-- biryani:sorted 77 -->' in q('cat .feedback/comment.md'))
+triage('sorted: no word on what was missed',ROW+'rm .feedback/missed.md; ',unsaved('missed.md'))
+triage('sorted: a missed line in another format',ROW+"echo 'B-17 was ugly' > .feedback/missed.md; ",unsaved('B-17 was ugly'))
 triage('sorted: with a new plan',ROW+'echo p > docs/plans/plan-2-x.md',lambda r,l,q:kept(r,l,q) and q('git show --name-only --format= HEAD').split()==['docs/BACKLOG.md','docs/plans/plan-2-x.md'])
 triage('sorted: already committed by Claude',ROW+'git commit -qam x',lambda r,l,q:kept(r,l,q) and q('git log --format=%s -1')=='x')
 triage('sorted: from a folder inside the project',ROW+'cd src',kept)

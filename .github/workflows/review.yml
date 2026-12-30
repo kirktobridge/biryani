@@ -172,18 +172,21 @@ jobs:
             Say only whether it is true. Whether it matters is decided elsewhere, so don't leave
             something out because it is small, usual or probably meant that way. But don't stretch a criterion
             either: an empty list is a normal answer, and most pictures have nothing wrong.
-            For each, say which criterion, where exactly, what one sees, what good would look like, and
-            whether the BEFORE picture has the same flaw ("yes" or "no"). For a new view, open an older view of
-            the same screen in screenshots/, if there is one, to judge that, and otherwise answer "unknown".
+            For each, say which criterion, where exactly, what one sees, what good would look like, whether
+            the BEFORE picture has the same flaw ("yes" or "no"), and whether that very part, such as that panel
+            or button, was on the screen in BEFORE at all ("yes" or "no"). For a new view, open an older view of
+            the same screen in screenshots/, if there is one, to judge both, and otherwise answer "unknown". If
+            the list says that the old version has no such screen, only parts that other screens share, such as
+            the menu, were there.
             Only look at pictures. Don't read code, plans or history.
           claude_args: |
             --model opus
             --max-turns 60
             --allowedTools "Read,Glob"
-            --json-schema '{"type":"object","properties":{"pictures":{"type":"array","items":{"type":"object","properties":{"name":{"type":"string"},"broken":{"type":"array","items":{"type":"object","properties":{"criterion":{"type":"integer"},"where":{"type":"string"},"what":{"type":"string"},"good":{"type":"string"},"before":{"type":"string","enum":["yes","no","unknown"]}},"required":["criterion","where","what","good","before"]}}},"required":["name","broken"]}}},"required":["pictures"]}'
+            --json-schema '{"type":"object","properties":{"pictures":{"type":"array","items":{"type":"object","properties":{"name":{"type":"string"},"broken":{"type":"array","items":{"type":"object","properties":{"criterion":{"type":"integer"},"where":{"type":"string"},"what":{"type":"string"},"good":{"type":"string"},"before":{"type":"string","enum":["yes","no","unknown"]},"part_before":{"type":"string","enum":["yes","no","unknown"]}},"required":["criterion","where","what","good","before","part_before"]}}},"required":["name","broken"]}}},"required":["pictures"]}'
       - name: Count the pictures it opened
         id: pictures
-        if: steps.look.outcome == 'success'
+        if: steps.uat.outputs.result == '' && (steps.look.outcome == 'success' || steps.changed.outputs.any != 'yes')
         continue-on-error: true
         env:
           RECORD: ${{ runner.temp }}/claude-execution-output.json
@@ -232,7 +235,8 @@ jobs:
             4. Someone else judges how it looks, so don't spend time on that. But if
                screenshots/changed/list.md exists, read it: it names the views that look different
                from main. Say in the summary if the change should be visible but no view there
-               shows it, or if a view under "No longer checked" is still needed. If a picture would
+               shows it, above all if the list says that screen code changed but no picture did, or if a
+               view under "No longer checked" is still needed. If a picture would
                help you with something else, such as whether a number is right, they are in
                screenshots/changed/ (before and after) and screenshots/ (whole views).
             5. If the change adds or edits docs/uat/, judge each case as the person who has to

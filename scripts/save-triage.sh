@@ -4,13 +4,14 @@
 # is what confirm.sh goes by, so only a script can say that feedback is taken care of.
 #
 # Reads .feedback/reply.md, and when the backlog changed also .feedback/pull-request.md,
-# whose first line is the title. Running it again after a failure is safe.
+# whose first line is the title. .feedback/missed.md says what a review should have caught, and
+# ends up in the reply with a mark that score.sh counts. Running it again after a failure is safe.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/branch-names.sh"
 fail() { printf 'NOT SAVED: %s\n' "$1" >&2; exit 1; }
 cd "$(git rev-parse --show-toplevel)"
 repo="repos/$GITHUB_REPOSITORY"
-reply=.feedback/reply.md text=.feedback/pull-request.md
+reply=.feedback/reply.md text=.feedback/pull-request.md missed=.feedback/missed.md
 
 branch=$(git branch --show-current)
 # The name is auto/triage-ISSUE-RUN: see decide.sh.
@@ -19,6 +20,10 @@ if [[ ! "$branch" =~ ^auto/triage-([0-9]+)-([0-9]+)$ || "$(kind_of "$branch")" !
 fi
 issue=${BASH_REMATCH[1]} run=${BASH_REMATCH[2]}
 if [[ ! -s "$reply" ]]; then fail "write your reply to the user in $reply first."; fi
+if [[ ! -s "$missed" ]]; then fail "write $missed first: what a review of a finished item should have caught, or just the word none."; fi
+line='^[-*]? *([A-Z]+-[0-9]+) *\| *(looks|works) *\| *([^|]*[^| ]) *$'
+off=$(grep -vE "$line|^[[:space:]]*$|^[Nn]one\.?[[:space:]]*$" "$missed" || true)
+if [[ -n "$off" ]]; then fail "each line of $missed is like \"B-12 | looks | the button is huge on a phone\", with looks or works in the middle, or the file just says none. Fix:"$'\n'"$off"; fi
 
 if ! wrong=$("$(dirname "${BASH_SOURCE[0]}")/check-backlog.py"); then
   fail "this isn't the format the loop can read. Fix it and run this again:"$'\n'"$wrong"
@@ -45,6 +50,8 @@ fi
 {
   cat "$reply"
   if [[ -n "$url" ]]; then printf '\n\nSaved in %s.\n' "$url"; else printf '\n\nNothing in the backlog had to change.\n'; fi
+  marks=$(tr -d '<>@`' < "$missed" | sed -nE "s/$line/- \\1: \\3 <!-- biryani:missed \\1 \\2 -->/p")
+  if [[ -n "$marks" ]]; then printf '\n**The review should have caught this before you did:**\n%s\n' "$marks"; fi
   printf '\n<!-- biryani:sorted %s -->\n' "$run"
 } > .feedback/comment.md
 gh api "$repo/issues/$issue/comments" -F body=@.feedback/comment.md --silent || fail "couldn't reply on #$issue. Run this again."
