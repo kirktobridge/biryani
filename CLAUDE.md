@@ -7,6 +7,7 @@ changing anything:
 - [docs/ROADMAP.md](docs/ROADMAP.md): goals, what's proven, what's next, decisions made
 - [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md): what each part does, with the diagram
 - [docs/BRAIN.md](docs/BRAIN.md): sharing Claude usage across projects (a plan)
+- [docs/VISUAL-REVIEW.md](docs/VISUAL-REVIEW.md): the next steps for judging how an app looks (a plan)
 
 ## Working with the owner
 

@@ -96,6 +96,8 @@ it, then less usage, then speed:
    The review after that asks for a yes or no per criterion. With all six criteria it sent back every
    change he liked at least once, so only the three you can point at send something back.
 
+What's next, in three releases, is in [VISUAL-REVIEW.md](VISUAL-REVIEW.md).
+
 Open: which kinds of projects Biryani is for. The screenshots only suit apps that run in a browser. The
 second project will show what else is needed.
 
