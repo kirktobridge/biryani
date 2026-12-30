@@ -117,7 +117,7 @@ Each project then updates itself at the start of its next run, with a plain scri
 |---|---|
 | Workflows, scripts and Claude's instructions | Always come from `v1` |
 | The issue types, and Biryani's part of CLAUDE.md | Written to the project's `main` in one commit, if they differ and `auto_update` is on |
-| The script that checks the screens | The same, if the project has `screens` in `.github/biryani.json` |
+| The scripts that check the screens | The same, if the project has `screens` in `.github/biryani.json` |
 | The project's workflow files | Never changed for you: the loop isn't allowed to |
 | Backlog, settings, tests, the rest of CLAUDE.md | Never touched |
 
@@ -214,6 +214,15 @@ and saves a picture for the reviewer. No Claude.
 - One view that breaks doesn't stop the others, so one run shows everything that's wrong.
 - The loop can add views, but can't change the script: it's in `.github/`.
 - The project's `checks` job has to run it and upload `screenshots/` as an artifact with that name.
+
+**The reviewer gets what changed, not everything.** On a pull request the script also takes the
+pictures of `main`, on the same machine. [Another one](../synced/.github/biryani/compare.cjs) compares
+them and makes at most 20 pictures: new views, and before and after of each change. The same change
+in several views counts as one. If more changed, the list says which were left out. If comparing
+fails, the check still passes, and the reviewer picks from all of them.
+
+Under each review, [a script](../scripts/pictures-seen.sh) writes how many of those pictures the
+reviewer really opened. It reads that from the record of the run, not from what Claude says.
 
 ## Good to know
 

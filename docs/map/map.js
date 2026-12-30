@@ -154,7 +154,7 @@ review:{up:'loop',title:'Tests and review',intro:'Two gates. Machines check firs
  pr:[0,0,'doc','Pull request','','claude','Opened by the run that did the work.'],
  ck:[1,0,'if','Project\'s own\nchecks pass?','','script','The project\'s own tests. It can also list its screens: then a script of Biryani\'s opens each one in a browser, checks it and takes a picture.','templates/.github/workflows/pr.yml'],
  u:[2,0,'if','UAT ready, if\nit needs one?','','script','A missing or half-written UAT goes straight back, before any Claude is used. So does a backlog that is not in the format the loop can read.','scripts/check-uat.sh'],
- rd:[2,1,'process','Second Claude\nreads it','read-only','claude','It decides what "done" should mean before reading how the change describes itself. It looks at screenshots too, and compares new backlog items with every title there is. It can\'t change anything.'],
+ rd:[2,1,'process','Second Claude\nreads it','read-only','claude','It decides what "done" should mean before reading how the change describes itself. It looks at pictures of what changed on screen, before and after, and compares new backlog items with every title there is. It can\'t change anything.'],
  v:[2,2,'if','Good to\nmerge?','','claude','Only real problems stop a merge. Smaller notes are kept for your next playtest.'],
  bk:[1,2,'process','Post what\'s wrong','','script','The review shows up on the pull request. For failed checks, the log is there.','scripts/post-review.sh'],
  n:to(0,2,'The loop','next run fixes it'),
@@ -223,7 +223,7 @@ release:{up:'versions',title:'Release button',intro:'Projects follow a label cal
 update:{up:'versions',title:'Self-update',intro:'At the start of each run, a plain script brings the project\'s Biryani files up to date.',file:'scripts/sync.sh',
  nodes:{
  a:[0,0,'end','A run starts','','script','Skipped while a project is paused, unless you started the run.'],
- c:[1,0,'process','Compare files','','script','Only the issue forms, Biryani\'s own part of CLAUDE.md, and the script that checks the screens if the project uses it. Your backlog, settings and tests are never touched.','scripts/sync-files.py'],
+ c:[1,0,'process','Compare files','','script','Only the issue forms, Biryani\'s own part of CLAUDE.md, and the scripts that check the screens if the project uses it. Your backlog, settings and tests are never touched.','scripts/sync-files.py'],
  d:[2,0,'if','Anything\nout of date?','','script','Workflows, scripts and Claude\'s instructions always come from v1, so they are never behind.'],
  au:[2,1,'if','auto_update\non?','','script','A setting in the project\'s .github/biryani.json.'],
  w:[1,1,'process','Write them\nto main','one commit','script','No pull request: pressing Release was your OK.'],

@@ -46,8 +46,8 @@ file each, and the first one finished that way ([#160](https://github.com/kirkto
   are tested, not how well Claude recognizes the same idea
 - Chats looking for earlier answers, for open work that an idea would undo, and for what the loop
   isn't allowed to do
-- Checking the screens with a script of Biryani's, several at a time and with a fixed date. Tried with
-  Scheddy's 104 views on 2026-12-29, outside GitHub: 25 seconds, and the same pictures as one by one
+- Giving the reviewer only pictures of what changed, before and after, and counting the ones it opened.
+  Tried outside GitHub on 2026-12-30 with a real Scheddy change: 20 pictures instead of 121
 - Going back with the Release button, and Release refusing a version that doesn't fit
 - The one issue when a project is behind
 - Claude being started on a pull request that has no stamp for [the map](map). The hook that
@@ -80,9 +80,9 @@ large. What looks like a duplicate is saved on hold with a question, never merge
 **Better use of screenshots**, OK'd by the owner on 2026-12-29. He wants to catch more before he sees
 it, then less usage, then speed:
 
-1. Biryani checks the screens. Built, see above.
+1. Biryani checks the screens. Works: 36 seconds on GitHub for 114 views, instead of 4.5 minutes.
 2. The reviewer gets only new and changed pictures, lookalikes grouped, before and after, at most 20.
-   In Scheddy's last eight versions about 50 pictures changed each time, and about 20 after grouping.
+   Built, see above. In Scheddy's last eight versions about 50 pictures changed each time, and about 20 after grouping.
 3. `review_criteria` per project: what the owner notices, such as sizes, contrast and stray boxes. What
    looks off at first glance goes back, with the picture, what's wrong and what good looks like.
 4. Before release, replay what he found himself (a huge button, uneven panels, a stray box) and see
