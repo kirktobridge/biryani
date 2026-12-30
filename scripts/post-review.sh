@@ -10,6 +10,7 @@ esac
 {
   printf '### %s\n\n' "$title"
   jq -r '.summary' <<< "$RESULT"
+  if [[ -n "${PICTURES:-}" ]]; then printf '\n%s\n' "$PICTURES"; fi
   printf '\n[Screenshots and full run](%s)\n' "$RUN_URL"
   # decide.sh copies what follows the marker into the next playtest issue.
   if jq -e '.follow_ups | length > 0' <<< "$RESULT" > /dev/null; then

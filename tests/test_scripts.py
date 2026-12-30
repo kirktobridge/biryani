@@ -99,7 +99,7 @@ merges('merge off',['src/a.ts'],notried,AUTO_MERGE='false')
 merges('merge: a clash goes back to Claude, not to you',['src/a.ts'],lambda r,o,l,t:r.returncode==0 and o==[] and 'biryani:send-back s -->' in l and 'assignees' not in l,2)
 merges('merge: main moved, so the next run checks again',['src/a.ts'],lambda r,o,l,t:r.returncode==0 and o==[] and 'biryani:recheck s -->' in l and 'assignees' not in l and open(t+'/landed').read()=='\n',3)
 res.append(run(LAND(3,0)+"echo '{}' > settings.json\n"+M,'merge: main moved, no list of checks: lands like before, and says so',f('a')+[('pulls/5',{'merged':True})],E,want=lambda r,o,l,t:o==['sha=abc'] and '::warning::main has moved' in r.stdout and open(t+'/landed').read()=='\nok\n'))
-V=script('post-review')
+V=V_POST=script('post-review')
 for v,c in(('pass',0),('changes',1)): res.append(run(V,'verdict '+v,[],{**E,'RUN_URL':'u','RESULT':json.dumps({'verdict':v,'summary':'s'})},want=lambda r,o,l,t,c=c:r.returncode==c))
 
 
@@ -457,8 +457,8 @@ tell('sync files: Windows line ends stay',b.startswith(b'# Mine\r\n\r\nKeep.\r\n
 d=project({},claude=None); r,o=syncf(d); tell('sync files: no CLAUDE.md, no name, no note',o['changed']==OWNED and (d/'CLAUDE.md').read_text().startswith('<!-- biryani:start') and 'builds r\n' in (d/'CLAUDE.md').read_text())
 r,o=syncf(project({'name':'x --> y {{z}}'})); tell('sync files: odd name refused',r.returncode==1 and '"name"' in r.stderr)
 
-SCREENS='.github/biryani/screens.cjs'
-r,o=syncf(d:=project({**SET,'screens':'views.cjs'})); tell('sync files: the screens script, only if the project uses it',o['changed']==sorted([*OWNED,SCREENS]) and (d/SCREENS).read_text()==open(f'{ROOT}/synced/{SCREENS}').read(),o)
+SCREENS='.github/biryani/screens.cjs'; COMPARE='.github/biryani/compare.cjs'
+r,o=syncf(d:=project({**SET,'screens':'views.cjs'})); tell('sync files: the screens scripts, only if the project uses them',o['changed']==sorted([*OWNED,SCREENS,COMPARE]) and (d/SCREENS).read_text()==open(f'{ROOT}/synced/{SCREENS}').read(),o)
 
 # ---- screens.cjs, with a stand-in for the browser ----
 import socket
@@ -466,14 +466,21 @@ BROWSER="""exports.chromium={launch:async()=>({close:async()=>{},newContext:asyn
 const page={state:p,on(k,f){p[k]=f},setDefaultTimeout(){},clock:{setFixedTime:async(d)=>{p.now=d.toISOString()}},goto:async(u)=>{p.url=u},evaluate:async()=>{},
 getByText:(t)=>({filter:()=>({count:async()=>+(t==='Hello')})}),locator:()=>({innerText:async()=>p.url.includes('blank')?' ':'Hello'}),
 screenshot:async({path,fullPage})=>require('fs').writeFileSync(path,JSON.stringify({now:p.now,url:p.url,fullPage,...c}))}
-return {newPage:async()=>page,close:async()=>{}}}})}"""
-def screens(name,views,ok,more='',env={},settings={'screens':'views.cjs'},busy=False):
+return {newPage:async()=>page,close:async()=>{}}},
+newPage:async()=>{const had={};return {close:async()=>{},evaluate:async(f,{name,after})=>{if(had[after])return {like:had[after]};had[after]=name;return {count:1,picture:after}}}}})}"""
+def screens(name,views,ok,more='',env={},settings={'screens':'views.cjs'},busy=False,main=None):
     if ONLY not in 'screens: '+name: return
     d=Path(tempfile.mkdtemp()); (d/'.github').mkdir(); shutil.copytree(f'{ROOT}/synced/.github/biryani',d/'.github/biryani')
     (d/'.github/biryani.json').write_text(json.dumps(settings)); (d/'mods/playwright').mkdir(parents=True); (d/'mods/playwright/index.js').write_text(BROWSER)
     with socket.socket() as s: s.bind(('127.0.0.1',0)); port=s.getsockname()[1]
     (d/'app.cjs').write_text(f"require('http').createServer((q,a)=>a.end('app')).listen({port},'127.0.0.1')"); url=f'http://127.0.0.1:{port}/'
     (d/'views.cjs').write_text("module.exports={serve:'node app.cjs',url:'%s',now:'2027-01-05T10:00:00Z',%s views:%s}"%(url,more,views)); (d/'screenshots').mkdir(); (d/'screenshots/old.png').write_text('')
+    if main:
+        old,mainset=main; now=(d/'views.cjs').read_text(); (d/'views.cjs').write_text(now[:now.index(' views:')]+' views:'+old+'}'); (d/'.github/biryani.json').write_text(json.dumps(mainset)); (d/'.gitignore').write_text('screenshots\nmods\n')
+        sh('git init -q -b main .; '+IDENT+' git add -A; git commit -qm main; git checkout -qb change',d); (d/'views.cjs').write_text(now); (d/'.github/biryani.json').write_text(json.dumps(settings))
+        sh('git commit -qam change; git checkout -q main; git merge -q --no-ff change -m both',d); (d/'mods/tmp').mkdir()
+        (d/'mods/event').write_text(json.dumps({'pull_request':{'head':{'sha':sh('git rev-parse change',d)},'base':{'sha':'0'*40}}})); env={'GITHUB_EVENT_NAME':'pull_request','GITHUB_EVENT_PATH':str(d/'mods/event'),'TMPDIR':str(d/'mods/tmp'),**env}
+    else: env={'GITHUB_EVENT_NAME':'',**env}
     other=subprocess.Popen(['node','app.cjs'],cwd=d) if busy else None
     try:
         if busy:
@@ -485,7 +492,9 @@ def screens(name,views,ok,more='',env={},settings={'screens':'views.cjs'},busy=F
         if other: other.kill(); other.wait()
     try: socket.create_connection(('127.0.0.1',port),1).close(); left=True
     except OSError: left=False
-    pics={p.name:p.read_text() for p in (d/'screenshots').iterdir()}
+    pics={p.name:p.read_text() for p in (d/'screenshots').iterdir() if p.is_file()}
+    changed=d/'screenshots/changed'; pics.update({'changed/'+p.name:p.read_text() for p in (changed.iterdir() if changed.exists() else ())})
+    if main and list((d/'mods/tmp').iterdir()): left=True
     tell('screens: '+name,ok(r,pics) and not left,(r,pics,'still running' if left else ''))
 import time
 def V(name,x=''): return "{name:'%s',width:9,height:8,%s}"%(name,x)
@@ -505,6 +514,30 @@ screens('a name that is a path is refused',f"[{V('../a')}]",lambda r,p:r.returnc
 screens('an old app that still runs is not checked by mistake',f"[{V('a')}]",lambda r,p:r.returncode==1 and 'already runs' in r.stderr,busy=True)
 screens('an app that does not start: says why',f"[{V('a')}]",lambda r,p:r.returncode==1 and 'did not start' in r.stderr and 'no such app' in r.stderr,more="serve:'echo no such app; exit 1',")
 screens('no list of views: says so',f"[{V('a')}]",lambda r,p:r.returncode==1 and '"screens"' in r.stderr,settings={})
+ON={'screens':'views.cjs'}; only=lambda p:{k for k in p if k.startswith('changed/')}
+screens('compared with main: new, changed once, lookalike, same and gone',f"[{V('a',"path:'2'")},{V('b',"path:'2'")},{V('c')},{V('n',"path:'3'")}]",
+    lambda r,p:r.returncode==0 and only(p)=={'changed/list.md','changed/a.png','changed/n.png'} and 'changed/a.png`: before and after. The same change shows in b' in p['changed/list.md'] and 'changed/n.png`: a new view' in p['changed/list.md'] and '2 changed, 1 new, 1 gone' in r.stdout and p['changed/list.md'].rstrip().endswith('- old') and set(p)-only(p)=={'a.png','b.png','c.png','n.png'},
+    main=(f"[{V('a',"path:'1'")},{V('b',"path:'1'")},{V('c')},{V('old')}]",ON))
+screens('compared with main: nothing looks different',f"[{V('a')}]",lambda r,p:r.returncode==0 and only(p)=={'changed/list.md'} and 'Nothing looks different' in p['changed/list.md'],more='/**/',main=(f"[{V('a')}] /* old */",ON))
+screens('compared with main: at most 20, and says what is left out','['+','.join(V(f'v{n}') for n in range(10,33))+']',lambda r,p:r.returncode==0 and len(only(p))==21 and p['changed/list.md'].count('- `screenshots/v')==3 and '3 left out' in r.stdout,main=(f"[{V('a')}]",ON))
+screens('compared with main: main has no views yet, so only a warning',f"[{V('a')}]",lambda r,p:r.returncode==0 and not only(p) and '::warning::' in r.stdout and 'no list of views' in r.stdout,main=(f"[{V('a')}]",{}))
+screens('compared with main: main is broken, so only a warning',f"[{V('a')}]",lambda r,p:r.returncode==0 and not only(p) and '::warning::' in r.stdout,main=("nonsense(",ON))
+screens('compared with main: not when a check fails',f"[{V('a',"expect:['Bye']")}]",lambda r,p:r.returncode==1 and not only(p),main=(f"[{V('b')}]",ON))
+
+# ---- pictures-seen.sh ----
+import shlex
+def seen(name,pictures,opened,want,listed=None,record=True):
+    make='mkdir -p screenshots/changed; '+''.join(f'touch screenshots/{x}.png; ' for x in pictures)+('rmdir screenshots/changed 2>/dev/null; ' if listed is None else f"printf '%b' {shlex.quote(listed)} > screenshots/changed/list.md; ")
+    log=[{'type':'system'},{'type':'assistant','message':{'content':[{'type':'text','text':'screenshots/b.png'}]}}]+[{'type':'assistant','message':{'content':[{'type':'tool_use','name':'Read','input':{'file_path':'/w/'+x}}]}} for x in opened]
+    res.append(run(f"{make if pictures or listed is not None else ''}\ncat > record.json <<'END'\n{json.dumps(log)}\nEND\n"+("export RECORD=record.json\n" if record else '')+script('pictures-seen'),'pictures: '+name,want=lambda r,o,l,t:r.returncode==0 and r.stdout.strip()==want))
+seen('all opened',['a','changed/a'],['screenshots/changed/a.png'],'Pictures: the reviewer opened 1 of the 1 that show what changed.','x')
+seen('a new view opened as a whole counts',['a','changed/a'],['screenshots/a.png'],'Pictures: the reviewer opened 1 of the 1 that show what changed.','x')
+seen('says which ones not, and what was left out',['changed/a','changed/b'],['screenshots/changed/a.png','src/b.png'],'Pictures: the reviewer opened 1 of the 2 that show what changed. Not opened: b. 1 more changed, but were left out because there were too many.','## Left out, because\n\n- `screenshots/c.png`\n')
+seen('nothing changed',['a'],[],'Pictures: no view looks different from `main`.','x')
+seen('not compared',['a','b'],['screenshots/b.png'],'Pictures: the reviewer opened 1 of 2. They were not compared with `main`.')
+seen('no pictures, no line',[],[],'')
+seen('no record, no line',['a'],[],'',record=False)
+res.append(run(V_POST,'pictures: the line is in the review',[],{**E,'RUN_URL':'u','PICTURES':'Pictures: x.','RESULT':json.dumps({'verdict':'pass','summary':'s'})},want=lambda r,o,l,t:r.returncode==0 and '\ns\n\nPictures: x.\n\n[Screens' in open(t+'/comment.md').read()))
 
 # sync.sh against a real repo that stands in for the project on GitHub.
 MARK='<!-- biryani:behind '

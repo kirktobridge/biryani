@@ -69,6 +69,7 @@ jobs:
       pull-requests: read
     outputs:
       result: ${{ steps.uat.outputs.result || steps.claude.outputs.structured_output }}
+      pictures: ${{ steps.pictures.outputs.line }}
       main: ${{ steps.main.outputs.sha }}
     steps:
       # This version of Biryani, kept outside the project's folder.
@@ -174,8 +175,14 @@ jobs:
             3. Check the tests would really fail if the feature were broken. Tests
                that were deleted, skipped or loosened to pass are blocking. So is an
                example in the plan that has no test with that same outcome.
-            4. Look at every image in screenshots/ with the Read tool, if there are any:
-               overlaps, clipping, blank areas, unreadable contrast.
+            4. Look at the pictures of the app with the Read tool, if there are any. If
+               screenshots/changed/list.md exists, read it, then open every picture under "Look
+               at these": each shows one change, before and after, or a new view. The whole view
+               is in screenshots/ under the same name. Without that list, open the
+               ones in screenshots/ that this change could affect. Look for overlaps, clipping,
+               blank areas, unreadable contrast, and anything that changed without the
+               item asking for it. Say in the summary if the change should be visible but no
+               picture shows it, or if a view under "No longer checked" is still needed.
             5. If the change adds or edits docs/uat/, judge each case as the person who has to
                do it. Blocking: steps that don't match what was built or can't be done on
                the live app, and any case a test or a headless browser could settle (does
@@ -200,6 +207,13 @@ jobs:
             --max-turns 80
             --allowedTools "Read,Grep,Glob,Bash(git diff:*),Bash(git log:*),Bash(git show:*)"
             --json-schema '{"type":"object","properties":{"verdict":{"type":"string","enum":["pass","changes"]},"summary":{"type":"string"},"follow_ups":{"type":"array","maxItems":3,"items":{"type":"string"}}},"required":["verdict","summary","follow_ups"]}'
+      - name: Count the pictures it opened
+        id: pictures
+        if: steps.claude.outcome == 'success'
+        continue-on-error: true
+        env:
+          RECORD: ${{ runner.temp }}/claude-execution-output.json
+        run: echo "line=$("$BIRYANI/scripts/pictures-seen.sh")" | tee -a "$GITHUB_OUTPUT"
       # So that a review cut off partway shows as unfinished, not as a bad verdict.
       - name: Check that the review finished
         env:
@@ -220,6 +234,7 @@ jobs:
       AUTO_MERGE: ${{ inputs.auto_merge }}
       GH_TOKEN: ${{ github.token }}
       RESULT: ${{ needs.review.outputs.result }}
+      PICTURES: ${{ needs.review.outputs.pictures }}
       PR: ${{ github.event.pull_request.number }}
       SHA: ${{ github.event.pull_request.head.sha }}
       SEEN: ${{ needs.review.outputs.main }}
