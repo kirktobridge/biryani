@@ -225,6 +225,9 @@ fails, the check still passes, and the reviewer picks from all of them.
 Smaller things become notes. What you care about is in `review_criteria` in
 `.github/biryani.json`. The loop can't change that list, and both the builder and the reviewer get it.
 
+For each picture, the reviewer first has to name the oddest thing in it. That list is folded away
+under the review, so you can see what it noticed and let pass.
+
 A fresh Claude does the fixing, so what it needs is written down:
 
 | Who | Leaves behind |

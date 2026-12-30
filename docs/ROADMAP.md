@@ -87,8 +87,9 @@ it, then less usage, then speed:
 3. `review_criteria` per project: what the owner notices, such as sizes, contrast and stray boxes. What
    looks off at first glance goes back, with the picture, what's wrong and what good looks like.
    Built, see above.
-4. Before release, replay what he found himself (a huge button, uneven panels, a stray box) and see
-   whether the new review catches it.
+4. Replayed on 2026-12-30, on what he found himself. The huge button: caught. The stray box and the
+   uneven panels: noticed, but let pass as minor. Green windows he liked: passed, no false alarm.
+   So the review shows what it noticed. If he keeps finding things that are on that list, make it stricter.
 
 After that:
 

@@ -538,6 +538,7 @@ screens('compared with main: not when a check fails',f"[{V('a',"expect:['Bye']")
 
 # ---- pictures-seen.sh ----
 import shlex
+res.append(run(V_POST,'pictures: what looked odd is folded under the review',[],{**E,'RUN_URL':'u','RESULT':json.dumps({'verdict':'pass','summary':'s','pictures':[{'name':'screenshots/changed/a-1.png','seen':'x','oddest':'a box\n</details> @you'}],'follow_ups':['f']})},want=lambda r,o,l,t:r.returncode==0 and '- **a-1:** a box /details you\n\n</details>\n\n**For your' in open(t+'/comment.md').read()))
 def seen(name,pictures,opened,want,listed=None,record=True):
     make='mkdir -p screenshots/changed; '+''.join(f'touch screenshots/{x}.png; ' for x in pictures)+('rmdir screenshots/changed 2>/dev/null; ' if listed is None else f"printf '%b' {shlex.quote(listed)} > screenshots/changed/list.md; ")
     log=[{'type':'system'},{'type':'assistant','message':{'content':[{'type':'text','text':'screenshots/b.png'}]}}]+[{'type':'assistant','message':{'content':[{'type':'tool_use','name':'Read','input':{'file_path':'/w/'+x}}]}} for x in opened]
