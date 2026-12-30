@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Adds how it looks to the review. Claude only said which of the project's criteria are broken
+# and where. What that leads to is decided here, so nothing gets waved through as "minor".
+# RESULT is the review, LOOKS what the look at the pictures found, SEND_BACK how many criteria
+# send a change back (they come first), ROUNDS how often this one was sent back for its looks.
+# Run it in the checkout that was reviewed. Prints the whole review.
+set -euo pipefail
+found='[]'
+if [[ -s screenshots/changed/found.json ]]; then found=$(< screenshots/changed/found.json); fi
+jq -nc --argjson review "$RESULT" --argjson looks "${LOOKS:-null}" --argjson found "$found" \
+  --argjson send_back "${SEND_BACK:-0}" --argjson rounds "${ROUNDS:-0}" '
+  def plain: tostring | gsub("\\s+"; " ") | gsub("[<>@`]"; "");
+  def views: map(.view) | unique | if length > 3 then "\(.[:3] | join(", ")) and \(length - 3) more" else join(", ") end;
+  # The change did it. What was there before is not its problem.
+  [($looks.pictures // [])[] | (.name | split("/") | last | rtrimstr(".png") | plain) as $view | .broken[] | select(.before == "no") | . + {view: $view}] as $new
+  | ([$new[] | select(.criterion >= 1 and .criterion <= $send_back)] | group_by(.criterion)
+      | map("\(.[0].what | plain) Where: \(.[0].where | plain) (\(views)). Good would be: \(.[0].good | plain)")) as $off
+  | ($found | group_by(.what) | map("\(.[0].what | plain) (\(views)). A script measured this.")) as $broken
+  | ($off + $broken) as $problems
+  | ([$new[] | select(.criterion > $send_back)] | group_by(.criterion) | map("\(.[0].what | plain) (\(views))")) as $notes
+  | $review | del(.pictures) | .notes = $notes
+  | if ($problems | length) == 0 then .
+    elif $rounds >= 2 then .follow_ups = ((.follow_ups // []) + $problems[:3])
+    else .verdict = "changes" | .looks = true
+      | .summary += "\n\n**Looks off, so this goes back:**\n" + ($problems | map("- " + .) | join("\n"))
+        + "\n\nTake these pictures again after the fix. If the item asks for exactly this, leave it and say so in a `Looks:` line: after two rounds it is merged, and the user decides."
+    end'

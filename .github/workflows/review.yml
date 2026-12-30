@@ -68,7 +68,7 @@ jobs:
       contents: read
       pull-requests: read
     outputs:
-      result: ${{ steps.uat.outputs.result || steps.claude.outputs.structured_output }}
+      result: ${{ steps.uat.outputs.result || steps.looks.outputs.result }}
       pictures: ${{ steps.pictures.outputs.line }}
       main: ${{ steps.main.outputs.sha }}
     steps:
@@ -142,6 +142,52 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
         run: $BIRYANI/scripts/last-review.sh
+      - name: Are there pictures of what changed?
+        id: changed
+        if: steps.uat.outputs.result == '' && steps.settings.outputs.numbered != ''
+        run: if compgen -G 'screenshots/changed/*.png' > /dev/null; then echo any=yes >> "$GITHUB_OUTPUT"; fi
+      # Only looks, and only says what is true. judge-looks.sh decides what that leads to: a
+      # reviewer who may do both notices a flaw, and then talks itself out of it.
+      - name: Look at what changed
+        id: look
+        if: steps.changed.outputs.any == 'yes'
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ github.token }}
+          allowed_bots: claude,github-actions
+          prompt: |
+            The folder screenshots/changed/ has pictures of an app that a change touched: before and after of
+            each spot that changed, or a new view that has no "before". Read screenshots/changed/list.md, then
+            open every picture under "Look at these" with the Read tool. The whole view of each is in
+            screenshots/ under the same name. Open that too if a crop leaves you in doubt.
+            The edges of a before-and-after picture are where a script cropped it, not flaws of the app.
+
+            These are the owner's criteria:
+            ${{ steps.settings.outputs.numbered }}
+
+            For each picture, go through all of them one by one. A criterion is broken if you can point at a
+            place in the picture where it isn't met, and someone who sees the app for the first time would
+            agree when you point at it. Report every one that is broken in the AFTER picture or the new view.
+            Say only whether it is true. Whether it matters is decided elsewhere, so don't leave
+            something out because it is small, usual or probably meant that way. But don't stretch a criterion
+            either: an empty list is a normal answer, and most pictures have nothing wrong.
+            For each, say which criterion, where exactly, what one sees, what good would look like, and
+            whether the BEFORE picture has the same flaw ("yes" or "no"). For a new view, open an older view of
+            the same screen in screenshots/, if there is one, to judge that, and otherwise answer "unknown".
+            Only look at pictures. Don't read code, plans or history.
+          claude_args: |
+            --model opus
+            --max-turns 60
+            --allowedTools "Read,Glob"
+            --json-schema '{"type":"object","properties":{"pictures":{"type":"array","items":{"type":"object","properties":{"name":{"type":"string"},"broken":{"type":"array","items":{"type":"object","properties":{"criterion":{"type":"integer"},"where":{"type":"string"},"what":{"type":"string"},"good":{"type":"string"},"before":{"type":"string","enum":["yes","no","unknown"]}},"required":["criterion","where","what","good","before"]}}},"required":["name","broken"]}}},"required":["pictures"]}'
+      - name: Count the pictures it opened
+        id: pictures
+        if: steps.look.outcome == 'success'
+        continue-on-error: true
+        env:
+          RECORD: ${{ runner.temp }}/claude-execution-output.json
+        run: echo "line=$("$BIRYANI/scripts/pictures-seen.sh")" | tee -a "$GITHUB_OUTPUT"
       - id: claude
         if: steps.uat.outputs.result == ''
         uses: anthropics/claude-code-action@v1
@@ -183,31 +229,12 @@ jobs:
             3. Check the tests would really fail if the feature were broken. Tests
                that were deleted, skipped or loosened to pass are blocking. So is an
                example in the plan that has no test with that same outcome.
-            4. Look at the pictures of the app with the Read tool, if there are any. If
-               screenshots/changed/list.md exists, read it, then open every picture under "Look
-               at these", also when you expect it to be fine: each shows a change that no other
-               one shows, before and after, or a new view. You can open several at once. The
-               whole view is in screenshots/ under the same name. Without that list, open the
-               ones in screenshots/ that this change could affect. Look for overlaps, clipping,
-               blank areas, unreadable contrast, and anything that changed without the
-               item asking for it. Then judge how it looks, as the user would, who cares about:
-               ${{ steps.settings.outputs.criteria || '(nothing in particular)' }}
-               Something that works but looks off is blocking if this change caused it and the user
-               would notice at first glance, also when the plan or a test allows it. If you
-               hesitate between fine and off, look at the whole view first. Something
-               smaller, or something off that was already there, goes in follow_ups. For each thing that is off, the summary names the
-               picture, what is off, and what good would look like, so that someone who hasn't seen
-               it can fix it. Lines that start with "Looks:" in `git log origin/main..HEAD` are
-               choices the builder made on purpose. Weigh the reason, and then decide for yourself.
-               Say in the summary if the change should be visible but no
-               picture shows it, or if a view under "No longer checked" is still needed.
-               In `pictures`, write for each one you opened, in at most fifteen words each: what
-               changed (`seen`), and the oddest thing in it (`oddest`). There always is one: a line,
-               box or gap without a clear reason, things side by side that don't match, something
-               too big, too wide, too faint or too crowded. Look for it in the whole picture, not
-               only where it changed, and name it even if you think it's fine. Only then
-               decide, for each of those, whether the user would mind. A script compares that
-               list with the pictures you really opened.
+            4. Someone else judges how it looks, so don't spend time on that. But if
+               screenshots/changed/list.md exists, read it: it names the views that look different
+               from main. Say in the summary if the change should be visible but no view there
+               shows it, or if a view under "No longer checked" is still needed. If a picture would
+               help you with something else, such as whether a number is right, they are in
+               screenshots/changed/ (before and after) and screenshots/ (whole views).
             5. If the change adds or edits docs/uat/, judge each case as the person who has to
                do it. Blocking: steps that don't match what was built or can't be done on
                the live app, and any case a test or a headless browser could settle (does
@@ -233,19 +260,25 @@ jobs:
             --model opus
             --max-turns 80
             --allowedTools "Read,Grep,Glob,Bash(git diff:*),Bash(git log:*),Bash(git show:*)"
-            --json-schema '{"type":"object","properties":{"verdict":{"type":"string","enum":["pass","changes"]},"summary":{"type":"string"},"pictures":{"type":"array","items":{"type":"object","properties":{"name":{"type":"string"},"seen":{"type":"string"},"oddest":{"type":"string"}},"required":["name","seen","oddest"]}},"follow_ups":{"type":"array","maxItems":3,"items":{"type":"string"}}},"required":["pictures","verdict","summary","follow_ups"]}'
-      - name: Count the pictures it opened
-        id: pictures
-        if: steps.claude.outcome == 'success'
-        continue-on-error: true
-        env:
-          RECORD: ${{ runner.temp }}/claude-execution-output.json
-        run: echo "line=$("$BIRYANI/scripts/pictures-seen.sh")" | tee -a "$GITHUB_OUTPUT"
+            --json-schema '{"type":"object","properties":{"verdict":{"type":"string","enum":["pass","changes"]},"summary":{"type":"string"},"follow_ups":{"type":"array","maxItems":3,"items":{"type":"string"}}},"required":["verdict","summary","follow_ups"]}'
       # So that a review cut off partway shows as unfinished, not as a bad verdict.
       - name: Check that the review finished
         env:
           RESULT: ${{ steps.uat.outputs.result || steps.claude.outputs.structured_output }}
-        run: jq -e '.verdict' <<< "${RESULT:-null}"
+          LOOKED: ${{ steps.changed.outputs.any }}
+          LOOKS: ${{ steps.look.outputs.structured_output }}
+        run: |
+          jq -e '.verdict' <<< "${RESULT:-null}"
+          if [[ "$LOOKED" == yes ]]; then jq -e '.pictures | type == "array"' <<< "${LOOKS:-null}"; fi
+      - name: Add how it looks
+        id: looks
+        if: steps.uat.outputs.result == ''
+        env:
+          RESULT: ${{ steps.claude.outputs.structured_output }}
+          LOOKS: ${{ steps.look.outputs.structured_output }}
+          SEND_BACK: ${{ steps.settings.outputs.send_back }}
+          ROUNDS: ${{ steps.before.outputs.rounds }}
+        run: echo "result=$("$BIRYANI/scripts/judge-looks.sh")" >> "$GITHUB_OUTPUT"
 
   # Posts the review and fails when it asked for changes. When it passed, merges.
   # No Claude in this job, because its token can write to main.

@@ -49,8 +49,9 @@ file each, and the first one finished that way ([#160](https://github.com/kirkto
   are tested, not how well Claude recognizes the same idea
 - Chats looking for earlier answers, for open work that an idea would undo, and for what the loop
   isn't allowed to do
-- `review_criteria`, sending back what looks off, and what the builder and the reviewer write down for
-  whoever fixes it
+- A separate look at the pictures that only says which criteria are broken, a script that decides what
+  goes back, and measuring what is cut off, overlaps or can't be reached. Tried on past changes: it
+  caught the stray box, the huge button and the wide panels, both times
 - Going back with the Release button, and Release refusing a version that doesn't fit
 - The one issue when a project is behind
 - Claude being started on a pull request that has no stamp for [the map](map). The hook that
@@ -92,7 +93,11 @@ it, then less usage, then speed:
    Built, see above.
 4. Replayed on 2026-12-30, on what he found himself. The huge button: caught. The stray box and the
    uneven panels: noticed, but let pass as minor. Green windows he liked: passed, no false alarm.
-   So the review shows what it noticed. If he keeps finding things that are on that list, make it stricter.
+   The review after that asks for a yes or no per criterion. With all six criteria it sent back every
+   change he liked at least once, so only the three you can point at send something back.
+
+Open: which kinds of projects Biryani is for. The screenshots only suit apps that run in a browser. The
+second project will show what else is needed.
 
 After that:
 

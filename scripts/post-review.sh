@@ -12,10 +12,12 @@ esac
   jq -r '.summary' <<< "$RESULT"
   if [[ -n "${PICTURES:-}" ]]; then printf '\n%s\n' "$PICTURES"; fi
   printf '\n[Screenshots and full run](%s)\n' "$RUN_URL"
-  # Folded away: what the reviewer noticed but may have found too small to mention.
-  if jq -e '.pictures // [] | length > 0' <<< "$RESULT" > /dev/null; then
-    printf '\n<details><summary>The oddest thing in each picture, according to the reviewer</summary>\n\n'
-    jq -r 'def plain: tostring | gsub("\\s+"; " ") | gsub("[<>@`]"; ""); .pictures[] | "- **\(.name | split("/") | last | rtrimstr(".png") | plain):** \(.oddest // .seen // "" | plain)"' <<< "$RESULT"
+  # last-review.sh counts these.
+  if jq -e .looks <<< "$RESULT" > /dev/null; then printf '\n<!-- biryani:looks -->\n'; fi
+  # Folded away: matters of taste that don't send anything back. See judge-looks.sh.
+  if jq -e '.notes // [] | length > 0' <<< "$RESULT" > /dev/null; then
+    printf '\n<details><summary>Also noticed in the pictures, as a matter of taste</summary>\n\n'
+    jq -r '.notes[] | "- \(.)"' <<< "$RESULT"
     printf '\n</details>\n'
   fi
   # decide.sh copies what follows the marker into the next playtest issue.

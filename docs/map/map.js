@@ -155,10 +155,10 @@ save:{up:'loop',title:'Save unfinished work',intro:'However Claude\'s turn ends 
 review:{up:'loop',title:'Tests and review',intro:'Two gates. Machines check first, then a second Claude that did not build it tries to show it is wrong.',file:'.github/workflows/review.yml',
  nodes:{
  pr:[0,0,'doc','Pull request','','claude','Opened by the run that did the work.'],
- ck:[1,0,'if','Project\'s own\nchecks pass?','','script','The project\'s own tests. It can also list its screens: then a script of Biryani\'s opens each one in a browser, checks it and takes a picture.','templates/.github/workflows/pr.yml'],
+ ck:[1,0,'if','Project\'s own\nchecks pass?','','script','The project\'s own tests. It can also list its screens: then a script of Biryani\'s opens each one in a browser, checks it, looks for text that is cut off, and takes a picture.','templates/.github/workflows/pr.yml'],
  u:[2,0,'if','UAT ready, if\nit needs one?','','script','A missing or half-written UAT goes straight back, before any Claude is used. So does a backlog that is not in the format the loop can read.','scripts/check-uat.sh'],
- rd:[2,1,'process','Second Claude\nreads it','read-only','claude','It decides what "done" should mean before reading how the change describes itself. It looks at pictures of what changed on screen, before and after, and compares new backlog items with every title there is. It can\'t change anything.'],
- v:[2,2,'if','Good to\nmerge?','','claude','Real problems stop a merge, and so does something that looks off at first glance. You can list what you care about. Smaller notes are kept for your next playtest.'],
+ rd:[2,1,'process','Second Claude\nreads it','read-only','claude','It decides what "done" should mean before reading how the change describes itself. Another one only looks at pictures of what changed on screen, and says which of your criteria are broken. It also compares new backlog items with every title there is. It can\'t change anything.'],
+ v:[2,2,'if','Good to\nmerge?','','claude','Real problems stop a merge. So does breaking one of your criteria for how it looks: a script decides that, at most twice for the same change. Smaller notes are kept for your next playtest.'],
  bk:[1,2,'process','Post what\'s wrong','','script','The review shows up on the pull request. For failed checks, the log is there.','scripts/post-review.sh'],
  n:to(0,2,'The loop','next run fixes it'),
  m:to(2,3,'Merge')

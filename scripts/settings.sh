@@ -15,8 +15,8 @@ fi
 if ! jq -e '(.checks // []) | type == "array" and all(type == "string" and test("^[^\n]*[^[:space:]][^\n]*$"))' "$file" > /dev/null; then
   echo '::error::"checks" in .github/biryani.json must be a list of commands.'; exit 1
 fi
-if ! jq -e '(.review_criteria // []) | type == "array" and all(type == "string")' "$file" > /dev/null; then
-  echo '::error::"review_criteria" in .github/biryani.json must be a list of sentences.'; exit 1
+if ! jq -e '[.review_criteria // [], .review_notes // []] | all(type == "array" and all(type == "string"))' "$file" > /dev/null; then
+  echo '::error::"review_criteria" and "review_notes" in .github/biryani.json must each be a list of sentences.'; exit 1
 fi
 if ! jq -e '(.backlog // "table") | IN("table", "files")' "$file" > /dev/null; then
   echo '::error::"backlog" in .github/biryani.json is "files" or "table".'; exit 1
@@ -28,7 +28,9 @@ fi
     "live_workflow=\(.live_workflow // "")",
     "note=\(.feedback_note // "Leave out private details." | gsub("\\s+"; " "))",
     "rules<<BIRYANI_END", ((.always_block // [])[] | "- \(gsub("\\s+"; " "))"), "BIRYANI_END",
-    "criteria<<BIRYANI_END", ((.review_criteria // [])[] | "- \(gsub("\\s+"; " "))"), "BIRYANI_END"' "$file"
+    "criteria<<BIRYANI_END", ((.review_criteria // []) + (.review_notes // []) | .[] | "- \(gsub("\\s+"; " "))"), "BIRYANI_END",
+    "numbered<<BIRYANI_END", ((.review_criteria // []) + (.review_notes // []) | to_entries[] | "\(.key + 1). \(.value | gsub("\\s+"; " "))"), "BIRYANI_END",
+    "send_back=\(.review_criteria // [] | length)"' "$file"
   # What Claude may do by itself while it builds, plus the project's own commands.
   tools='Skill,Edit,Write,Bash(date:*),Bash(git add:*),Bash(git commit:*),Bash(git push -u origin HEAD),Bash(git push origin HEAD)'
   tools+=',Bash(gh pr create:*),Bash(gh pr view:*),Bash(gh pr comment:*),Bash(gh issue comment:*)'

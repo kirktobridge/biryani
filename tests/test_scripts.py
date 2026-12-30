@@ -349,17 +349,21 @@ settings('settings: empty is fine',{},lambda r,x:r.returncode==0 and 'node=\n' i
 settings('settings: not JSON','{oops',lambda r,x:r.returncode==1 and x=='')
 settings('settings: unsafe command',{'commands':['npm test),Bash(rm *']},lambda r,x:r.returncode==1 and x=='')
 settings('settings: review criteria',{'review_criteria':['Buttons are\na normal size.','One color']},lambda r,x:r.returncode==0 and 'criteria<<BIRYANI_END\n- Buttons are a normal size.\n- One color\nBIRYANI_END' in x)
+settings('settings: criteria first, then notes, numbered',{'review_criteria':['A','B'],'review_notes':['C']},lambda r,x:'criteria<<BIRYANI_END\n- A\n- B\n- C\nBIRYANI_END' in x and 'numbered<<BIRYANI_END\n1. A\n2. B\n3. C\nBIRYANI_END\nsend_back=2\n' in x)
+settings('settings: review notes that are not a list',{'review_notes':'x'},lambda r,x:r.returncode==1 and x=='')
 settings('settings: no review criteria',{},lambda r,x:r.returncode==0 and 'criteria<<BIRYANI_END\nBIRYANI_END' in x)
 settings('settings: review criteria that are not a list',{'review_criteria':'big'},lambda r,x:r.returncode==1 and x=='')
 # last-review.sh: what the next reviewer gets.
 def rev(b,who='github-actions[bot]'): return {'user':{'login':who},'body':b}
 BACK='### Review: changes needed\n\nThe button is huge.\n\n[Screenshots and full run](u)\n\n<!-- follow-ups -->\n- x'
 def last(name,comments,want): res.append(run(script('last-review'),'last review: '+name,[('issues/5/comments',comments)],{'PR':'5'},want=lambda r,o,l,t:r.returncode==0 and want(open(t+'/out').read() if os.path.exists(t+'/out') else '')))
-last('sent back, so the next one gets it',[rev(BACK),rev('hi','x')],lambda x:'The button is huge.\n\nThat was' in x and 'follow-ups' not in x and x.startswith('last<<end-'))
+last('sent back, so the next one gets it',[rev(BACK),rev('hi','x')],lambda x:'The button is huge.\n\nThat was' in x and 'follow-ups' not in x and x.startswith('rounds=0\nlast<<end-'))
 last('only the newest',[rev(BACK),rev(BACK.replace('huge','tiny'))],lambda x:'tiny' in x and 'huge' not in x)
-last('passed since',[rev(BACK),rev('### Review: passed\n\nok')],lambda x:x=='')
-last('none yet',[],lambda x:x=='')
-last('someone else wrote it',[rev(BACK,'stranger')],lambda x:x=='')
+last('passed since',[rev(BACK),rev('### Review: passed\n\nok')],lambda x:x=='rounds=0\n')
+LOOKED=BACK+'\n\n<!-- biryani:looks -->'
+last('counts how often it was the looks',[rev(LOOKED),rev(BACK),rev(LOOKED),rev(LOOKED,'stranger')],lambda x:x.startswith('rounds=2\n'))
+last('none yet',[],lambda x:x=='rounds=0\n')
+last('someone else wrote it',[rev(BACK,'stranger')],lambda x:x=='rounds=0\n')
 res.append(run('echo "## 1. A" | $BIRYANI/scripts/uat-issue.sh','no site: no broken link',[],{'SITE':'','ID':'B-20','TITLE':'x','PR':'5','OWNER':'o'},want=lambda r,o,l,t:r.returncode==0 and 'live site' not in r.stdout and '### 1. A' in r.stdout))
 def prep(name,env,seed,want): res.append(run('git init -q -b main; git config user.name a; git config user.email a@a; git commit -q --allow-empty -m x\n'+seed+script('prepare'),name,[],env,want=want))
 prep('prepare: new item',{'MODE':'new','BRANCH':'auto/run-1'},"echo '{\"setup\":[\"echo one > one\",\"echo two > two\"]}' > settings.json\n",lambda r,o,l,t:r.returncode==0 and os.path.exists(t+'/two') and any(x.startswith('wrap_up=') for x in o))
@@ -490,13 +494,13 @@ tell('sync files: Windows line ends stay',b.startswith(b'# Mine\r\n\r\nKeep.\r\n
 d=project({},claude=None); r,o=syncf(d); tell('sync files: no CLAUDE.md, no name, no note',o['changed']==OWNED and (d/'CLAUDE.md').read_text().startswith('<!-- biryani:start') and 'builds r\n' in (d/'CLAUDE.md').read_text())
 r,o=syncf(project({'name':'x --> y {{z}}'})); tell('sync files: odd name refused',r.returncode==1 and '"name"' in r.stderr)
 
-SCREENS='.github/biryani/screens.cjs'; COMPARE='.github/biryani/compare.cjs'
-r,o=syncf(d:=project({**SET,'screens':'views.cjs'})); tell('sync files: the screens scripts, only if the project uses them',o['changed']==sorted([*OWNED,SCREENS,COMPARE]) and (d/SCREENS).read_text()==open(f'{ROOT}/synced/{SCREENS}').read(),o)
+SCREENS='.github/biryani/screens.cjs'; COMPARE='.github/biryani/compare.cjs'; PROBE='.github/biryani/probe.cjs'
+r,o=syncf(d:=project({**SET,'screens':'views.cjs'})); tell('sync files: the screens scripts, only if the project uses them',o['changed']==sorted([*OWNED,SCREENS,COMPARE,PROBE]) and (d/SCREENS).read_text()==open(f'{ROOT}/synced/{SCREENS}').read(),o)
 
 # ---- screens.cjs, with a stand-in for the browser ----
 import socket
 BROWSER="""exports.chromium={launch:async()=>({close:async()=>{},newContext:async(c)=>{const p={c,url:'',wait:0}
-const page={state:p,on(k,f){p[k]=f},setDefaultTimeout(){},clock:{setFixedTime:async(d)=>{p.now=d.toISOString()}},goto:async(u)=>{p.url=u},evaluate:async()=>{},
+const page={state:p,on(k,f){p[k]=f},setDefaultTimeout(){},clock:{setFixedTime:async(d)=>{p.now=d.toISOString()}},goto:async(u)=>{p.url=u},evaluate:async()=>p.url.includes('cut')?['Text is cut off: p "x"']:[],
 getByText:(t)=>({filter:()=>({count:async()=>+(t==='Hello')})}),locator:()=>({innerText:async()=>p.url.includes('blank')?' ':'Hello'}),
 screenshot:async({path,fullPage})=>require('fs').writeFileSync(path,JSON.stringify({now:p.now,url:p.url,fullPage,...c}))}
 return {newPage:async()=>page,close:async()=>{}}},
@@ -547,10 +551,12 @@ screens('a name that is a path is refused',f"[{V('../a')}]",lambda r,p:r.returnc
 screens('an old app that still runs is not checked by mistake',f"[{V('a')}]",lambda r,p:r.returncode==1 and 'already runs' in r.stderr,busy=True)
 screens('an app that does not start: says why',f"[{V('a')}]",lambda r,p:r.returncode==1 and 'did not start' in r.stderr and 'no such app' in r.stderr,more="serve:'echo no such app; exit 1',")
 screens('no list of views: says so',f"[{V('a')}]",lambda r,p:r.returncode==1 and '"screens"' in r.stderr,settings={})
-ON={'screens':'views.cjs'}; only=lambda p:{k for k in p if k.startswith('changed/')}
+ON={'screens':'views.cjs'}; only=lambda p:{k for k in p if k.startswith('changed/') and k!='changed/found.json'}
 screens('compared with main: new, changed once, lookalike, same and gone',f"[{V('a',"path:'2'")},{V('b',"path:'2'")},{V('c')},{V('n',"path:'3'")}]",
-    lambda r,p:r.returncode==0 and only(p)=={'changed/list.md','changed/a.png','changed/n.png'} and 'changed/a.png`: before and after. The same shows in b' in p['changed/list.md'] and 'changed/n.png`: a new view' in p['changed/list.md'] and '2 changed, 1 new, 1 gone' in r.stdout and p['changed/list.md'].rstrip().endswith('- old') and set(p)-only(p)=={'a.png','b.png','c.png','n.png'},
+    lambda r,p:r.returncode==0 and only(p)=={'changed/list.md','changed/a.png','changed/n.png'} and 'changed/a.png`: before and after. The same shows in b' in p['changed/list.md'] and 'changed/n.png`: a new view' in p['changed/list.md'] and '2 changed, 1 new, 1 gone' in r.stdout and p['changed/list.md'].rstrip().endswith('- old') and set(p)-only(p)-{'changed/found.json'}=={'a.png','b.png','c.png','n.png'},
     main=(f"[{V('a',"path:'1'")},{V('b',"path:'1'")},{V('c')},{V('old')}]",ON))
+screens('what is broken: listed, and only what is new is kept',f"[{V('a',"path:'cut'")},{V('b')}]",lambda r,p:r.returncode==0 and 'Worth a look' in r.stdout and 'Text is cut off: p "x" (a)' in r.stdout and json.loads(p['changed/found.json'])==[{'view':'a','what':'Text is cut off: p "x"'}],main=(f"[{V('a')}]",ON))
+screens('what is broken: main had it too',f"[{V('a',"path:'cut'")}]",lambda r,p:json.loads(p['changed/found.json'])==[],main=(f"[{V('b',"path:'cut'")}]",ON))
 screens('compared with main: nothing looks different',f"[{V('a')}]",lambda r,p:r.returncode==0 and only(p)=={'changed/list.md'} and 'Nothing looks different' in p['changed/list.md'],more='/**/',main=(f"[{V('a')}] /* old */",ON))
 screens('compared with main: at most 20, and says what is left out','['+','.join(V(f'v{n}') for n in range(10,33))+']',lambda r,p:r.returncode==0 and len(only(p))==21 and p['changed/list.md'].count('- `screenshots/v')==3 and '3 left out' in r.stdout,main=(f"[{V('a')}]",ON))
 screens('compared with main: main has no views yet, so only a warning',f"[{V('a')}]",lambda r,p:r.returncode==0 and not only(p) and '::warning::' in r.stdout and 'no list of views' in r.stdout,main=(f"[{V('a')}]",{}))
@@ -558,8 +564,26 @@ screens('compared with main: main is broken, so only a warning',f"[{V('a')}]",la
 screens('compared with main: not when a check fails',f"[{V('a',"expect:['Bye']")}]",lambda r,p:r.returncode==1 and not only(p),main=(f"[{V('b')}]",ON))
 
 # ---- pictures-seen.sh ----
+res.append(run(V_POST,'looks: notes are folded, and the round is marked',[],{**E,'RUN_URL':'u','RESULT':json.dumps({'verdict':'changes','summary':'s','looks':True,'notes':['faint (a)'],'follow_ups':['f']})},want=lambda r,o,l,t:r.returncode==1 and '(u)\n\n<!-- biryani:looks -->\n\n<details>' in open(t+'/comment.md').read() and '- faint (a)\n\n</details>\n\n**For your' in open(t+'/comment.md').read()))
+# ---- judge-looks.sh ----
 import shlex
-res.append(run(V_POST,'pictures: what looked odd is folded under the review',[],{**E,'RUN_URL':'u','RESULT':json.dumps({'verdict':'pass','summary':'s','pictures':[{'name':'screenshots/changed/a-1.png','seen':'x','oddest':'a box\n</details> @you'}],'follow_ups':['f']})},want=lambda r,o,l,t:r.returncode==0 and '- **a-1:** a box /details you\n\n</details>\n\n**For your' in open(t+'/comment.md').read()))
+def B(c,before='no',what='huge'): return {'criterion':c,'where':'top','what':what,'good':'small','before':before}
+def looks(name,pics,want,verdict='pass',found=None,rounds=0,look=True):
+    pre='' if found is None else f"mkdir -p screenshots/changed; printf '%s' {shlex.quote(json.dumps(found))} > screenshots/changed/found.json; "
+    env={'RESULT':json.dumps({'verdict':verdict,'summary':'S','follow_ups':['f']}),'SEND_BACK':'2','ROUNDS':str(rounds) if rounds is not None else '','LOOKS':json.dumps({'pictures':[{'name':'screenshots/changed/'+n+'.png','broken':b} for n,b in pics]}) if look else ''}
+    res.append(run(pre+script('judge-looks'),'looks: '+name,[],env,want=lambda r,o,l,t:r.returncode==0 and want(json.loads(r.stdout))))
+CUT=[{'view':'a','what':'Text is cut off: p "x"'},{'view':'b','what':'Text is cut off: p "x"'}]
+looks('a broken criterion goes back, once for all views',[('a',[B(1)]),('b',[B(1)])],lambda x:x['verdict']=='changes' and x['looks'] and x['summary'].count('huge')==1 and '(a, b). Good would be: small' in x['summary'] and x['follow_ups']==['f'])
+looks('taste is only noted',[('a',[B(3,what='faint <b> @you')])],lambda x:x['verdict']=='pass' and 'looks' not in x and x['notes']==['faint b you (a)'] and x['summary']=='S')
+looks('it was there before',[('a',[B(1,'yes'),B(3,'yes')])],lambda x:x['verdict']=='pass' and x['notes']==[])
+looks('not sure if it was there before',[('a',[B(1,'unknown')])],lambda x:x['verdict']=='pass')
+looks('a criterion that does not exist',[('a',[B(0)])],lambda x:x['verdict']=='pass')
+looks('nothing wrong',[('a',[])],lambda x:x=={'verdict':'pass','summary':'S','follow_ups':['f'],'notes':[]})
+looks('measured, without any pictures',[],lambda x:x['verdict']=='changes' and 'Text is cut off: p "x" (a, b). A script measured this.' in x['summary'],found=CUT,look=False)
+looks('second time still goes back',[('a',[B(1)])],lambda x:x['verdict']=='changes',rounds=1)
+looks('after two rounds it is yours',[('a',[B(1)])],lambda x:x['verdict']=='pass' and 'looks' not in x and len(x['follow_ups'])==2 and x['summary']=='S',rounds=2)
+looks('after two rounds, other problems still go back',[('a',[B(1)])],lambda x:x['verdict']=='changes' and 'looks' not in x,rounds=2,verdict='changes')
+looks('rounds unknown',[('a',[B(1)])],lambda x:x['verdict']=='changes',rounds=None)
 def seen(name,pictures,opened,want,listed=None,record=True):
     make='mkdir -p screenshots/changed; '+''.join(f'touch screenshots/{x}.png; ' for x in pictures)+('rmdir screenshots/changed 2>/dev/null; ' if listed is None else f"printf '%b' {shlex.quote(listed)} > screenshots/changed/list.md; ")
     log=[{'type':'system'},{'type':'assistant','message':{'content':[{'type':'text','text':'screenshots/b.png'}]}}]+[{'type':'assistant','message':{'content':[{'type':'tool_use','name':'Read','input':{'file_path':'/w/'+x}}]}} for x in opened]
