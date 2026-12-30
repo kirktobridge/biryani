@@ -195,15 +195,19 @@ jobs:
                Something that works but looks off is blocking if this change caused it and the user
                would notice at first glance, also when the plan or a test allows it. If you
                hesitate between fine and off, look at the whole view first. Something
-               smaller goes in follow_ups. For each thing that is off, the summary names the
+               smaller, or something off that was already there, goes in follow_ups. For each thing that is off, the summary names the
                picture, what is off, and what good would look like, so that someone who hasn't seen
                it can fix it. Lines that start with "Looks:" in `git log origin/main..HEAD` are
                choices the builder made on purpose. Weigh the reason, and then decide for yourself.
                Say in the summary if the change should be visible but no
                picture shows it, or if a view under "No longer checked" is still needed.
-               In `pictures`, write one line for each one you opened: its name and, in at most
-               fifteen words, what changed and whether it looks right. A script compares that
-               list with the ones you really opened.
+               In `pictures`, write for each one you opened, in at most fifteen words each: what
+               changed (`seen`), and the oddest thing in it (`oddest`). There always is one: a line,
+               box or gap without a clear reason, things side by side that don't match, something
+               too big, too wide, too faint or too crowded. Look for it in the whole picture, not
+               only where it changed, and name it even if you think it's fine. Only then
+               decide, for each of those, whether the user would mind. A script compares that
+               list with the pictures you really opened.
             5. If the change adds or edits docs/uat/, judge each case as the person who has to
                do it. Blocking: steps that don't match what was built or can't be done on
                the live app, and any case a test or a headless browser could settle (does
@@ -229,7 +233,7 @@ jobs:
             --model opus
             --max-turns 80
             --allowedTools "Read,Grep,Glob,Bash(git diff:*),Bash(git log:*),Bash(git show:*)"
-            --json-schema '{"type":"object","properties":{"verdict":{"type":"string","enum":["pass","changes"]},"summary":{"type":"string"},"pictures":{"type":"array","items":{"type":"object","properties":{"name":{"type":"string"},"seen":{"type":"string"}},"required":["name","seen"]}},"follow_ups":{"type":"array","maxItems":3,"items":{"type":"string"}}},"required":["pictures","verdict","summary","follow_ups"]}'
+            --json-schema '{"type":"object","properties":{"verdict":{"type":"string","enum":["pass","changes"]},"summary":{"type":"string"},"pictures":{"type":"array","items":{"type":"object","properties":{"name":{"type":"string"},"seen":{"type":"string"},"oddest":{"type":"string"}},"required":["name","seen","oddest"]}},"follow_ups":{"type":"array","maxItems":3,"items":{"type":"string"}}},"required":["pictures","verdict","summary","follow_ups"]}'
       - name: Count the pictures it opened
         id: pictures
         if: steps.claude.outcome == 'success'
