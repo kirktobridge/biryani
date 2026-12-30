@@ -14,7 +14,7 @@ runs" section below, which always wins there.
 
 ## 1. Scope
 
-Read the backlog row (or `docs/backlog/<ID>.md`, if the project has one file per item) and, if it links one, its plan in `docs/plans/`. Restate in two
+Read the item, `docs/backlog/<ID>.md`, and its plan in `docs/plans/` if it links one. Restate in two
 or three sentences what will be built and what's out of scope, then go ahead. If the
 plan is older than something it depends on, check it against what that became before you
 build, and correct it where the two don't fit. If the
@@ -37,7 +37,7 @@ checks.
 
 ## 4. Write the UAT (items marked `ask` only)
 
-The user gets a short UAT for each finished item whose Feedback cell says `ask`. **They
+The user gets a short UAT for each finished item with `feedback: ask`. **They
 judge; machines check.** Start by listing everything you would want to see confirmed,
 then split it:
 
@@ -73,9 +73,8 @@ path.
 
 ## 5. Close out the docs
 
-- **docs/BACKLOG.md:** move the row to **Done** with `✅ YYYY-MM-DD`.
-  If `docs/backlog/ORDER.md` exists, set `status: done` in `docs/backlog/<ID>.md` instead, and
-  leave `docs/BACKLOG.md` alone: a script writes it.
+- **The item:** set `status: done` in `docs/backlog/<ID>.md`. Leave `docs/BACKLOG.md` alone: a
+  script writes it.
 - **The plan:** record what shipped, any deviations, and what remains.
 - **A journal, changelog or architecture doc:** update it if the project keeps one and
   its rules call for it.
@@ -93,7 +92,7 @@ above, or in the project's docs, that differs.
   commit there, `git push -u origin HEAD`, then open a pull request against `main`
   with `gh pr create`.
 - **One item per run.** If its plan has parts that are useful by themselves, ship the
-  first one: leave the backlog row open and say in the plan what remains.
+  first one: leave the item open and say in the plan what remains.
 - **Save as you go.** A run can be cut off at any moment, and the next one only has
   your commits to go on. After each piece that works, commit and
   `git push -u origin HEAD`. In the message body, say what's done, what's next, and
@@ -120,7 +119,7 @@ above, or in the project's docs, that differs.
   whoever fixes this later haven't seen what you saw.
 - **Don't touch `.github/` or `.claude/`.**
 - If the item can't be built without a decision from the user, don't guess. Put the
-  question in its **Needs you** cell (`needs_you` in its file), so later runs skip it and the user is asked, and
+  question under `needs_you` in its file, so later runs skip it and the user is asked, and
   open the pull request with only that change.
 - **Pull request body:** what changes for the user, how you verified it, any deviations
   from the plan, and what you're least sure of.

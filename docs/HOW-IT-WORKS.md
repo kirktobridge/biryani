@@ -13,7 +13,7 @@ using Claude, it checks how much of your plan is left:
 | What it finds | What happens | Uses Claude? |
 |---|---|---|
 | Claude's pull request is waiting for checks, or for you | Stops | No |
-| Claude's pull request failed, or conflicts with `main` | A script merges `main` into it, the backlog item by item, then Claude fixes what's left | Yes |
+| Claude's pull request failed, or conflicts with `main` | A script merges `main` into it, then Claude fixes what's left | Yes |
 | Claude's review was cut off | Restarts the review | Yes |
 | Claude's pull request passed, but `main` changed before it could be merged | A script runs the project's checks again on both together, then merges it | No |
 | The same, and other items landed in the backlog since the review | Claude first compares those with the new ones in it | One short question |
@@ -154,10 +154,10 @@ that does becomes `v2`, and projects on `v1` keep running as they are.
 
 ## Names Biryani relies on
 
-- The default branch is `main`, and the backlog is `docs/BACKLOG.md`, in the format of
-  [the template](../templates/docs/BACKLOG.md). [check-backlog.py](../scripts/check-backlog.py)
-  checks that when a chat saves something, when feedback is sorted and before each review.
-- `docs/backlog/`, if the project keeps [one file per item](#one-file-per-item).
+- The default branch is `main`, and the backlog is in `docs/backlog/`, [one file per
+  item](#one-file-per-item). [backlog.py](../scripts/backlog.py) checks it when a chat saves something,
+  when feedback is sorted, before each review and before each merge.
+- `docs/BACKLOG.md` is written from those files. The scripts that decide what's next read that page.
 - The project's checks are a job named `checks`.
 - `auto/…` branches belong to the loop. The kinds are listed in
   [branch-names.sh](../scripts/branch-names.sh): `auto/run-…`, `auto/triage-…` and
@@ -183,13 +183,12 @@ that:
 
 ## One file per item
 
-Off, unless a project has `"backlog": "files"` in `.github/biryani.json`. Then every item is a file
-of its own in `docs/backlog/`, and [backlog.py](../scripts/backlog.py) writes `docs/BACKLOG.md` from
-them, in the format it always had. That is why everything that reads the page keeps working.
+Every item is a file of its own in `docs/backlog/`, and [backlog.py](../scripts/backlog.py) writes
+`docs/BACKLOG.md` from them: the page with everything in order.
 
 | What | How |
 |---|---|
-| **Turning it on or off** | The next run without open work converts it, in one commit. It changes nothing unless the new page says exactly what the old one said |
+| **A project that still has one table** | The next run without open work converts it, in one commit. It changes nothing unless the new page says exactly what the old one said |
 | **Numbers** | A new item is `new-some-words.md` until it's merged. Then a script gives it the next number, and a comment on the pull request says which. Numbers are never used twice |
 | **The order** | `docs/backlog/ORDER.md` is yours: it goes first, from top to bottom. After that come fixes, then what the most others wait for, then small before large. What an item needs always goes before it |
 | **Dependencies** | Written down under `depends_on`. An item can't be built before what it needs, and items can't wait for each other in a circle |
@@ -202,8 +201,9 @@ them, in the format it always had. That is why everything that reads the page ke
 What can still slip through: a dependency that nobody wrote down, and a lookalike that Claude
 doesn't recognize.
 
-**To go back to an older version of Biryani**, take the setting out first and wait for one run, so
-that the page is a plain table again. Then press Release.
+**Going back to an older version of Biryani:** v1.7 to v1.15 only keep one file per item if
+`.github/biryani.json` has `"backlog": "files"`. Without it, they turn the files back into one table.
+So Scheddy still has that line, and this version ignores it. Anything older than v1.7 can't read the files.
 
 ## Checking the screens
 
@@ -285,11 +285,8 @@ and judging them would work for any pictures. Without `screens`, the rest of the
 - **Claude gets the log of a failed check.** It may not fetch that itself, so a script
   ([failed-log.sh](../scripts/failed-log.sh)) puts the end of it ready before a fix.
 - **What you merge yourself on GitHub skips all that.**
-- **Changes to different backlog items don't conflict.** Git sees two changed rows next to each
-  other as a conflict. [merge-backlog.py](../scripts/merge-backlog.py) merges the tables by item
-  ID instead: when a chat saves something, when an open pull request gets the newest `main`, and
-  when a pull request lands. Two different changes to the *same* item, or the same new ID for two
-  things, are still a conflict, and go back to Claude.
+- **Changes to different backlog items don't conflict**, because each is a file of its own. Two
+  different changes to the *same* item do, and go back to Claude.
 - **Your feedback can't get lost unnoticed.** Once Claude has sorted it,
   [save-triage.sh](../scripts/save-triage.sh) saves the change, opens the pull request and replies
   on the issue. [confirm.sh](../scripts/confirm.sh) adds the `triaged` label only if that pull

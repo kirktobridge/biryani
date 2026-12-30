@@ -365,7 +365,7 @@ jobs:
             Nobody is watching, so don't ask here: put what only the user can decide
             under "Needs you", and they are asked as soon as your change merges. If they
             answered a question that was there, record the answer in the item's plan or
-            title and clear the cell.
+            title and take the question out.
 
             Then reread every plan you wrote or changed as if you had to build it. Where
             you would have to guess what the user wants, and a wrong guess would show,

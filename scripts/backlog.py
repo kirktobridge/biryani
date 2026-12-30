@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """The backlog as one file per item. No Claude, and the only thing that writes
-docs/BACKLOG.md in projects that have "backlog": "files" in .github/biryani.json.
+docs/BACKLOG.md. A project that still has its items in that table is converted by tidy.sh.
 
   docs/backlog/B-17.md     one item: a strict header that scripts read, then text for people
   docs/backlog/ORDER.md    the owner's own order, "- B-17" per line. The rest is ranked here
-  docs/BACKLOG.md          written from those, in the format it always had
+  docs/BACKLOG.md          written from those: the page that people and the other scripts read
 
   backlog.py check [--chat]          what's wrong in this folder, one per line. Fails if any
   backlog.py table [REV]             the table, from this folder or a commit, in either format
   backlog.py land TREE MAIN MINE     finishes a combination of two commits: gives out numbers,
                                      fills in dates, writes the table. Prints the new tree
-  backlog.py tidy|convert|back REV   the same for main by itself, and from and to one table
+  backlog.py tidy|convert REV        the same for main by itself, and from one table to files
   backlog.py news SEEN MAIN MINE     the new items in MINE, next to what landed on main since SEEN.
                                      Nothing if there is nothing to compare
   backlog.py held MAIN MINE OTHER    exits with 4 if MINE finishes an item that OTHER, which has
@@ -18,7 +18,7 @@ docs/BACKLOG.md in projects that have "backlog": "files" in .github/biryani.json
   backlog.py reread [ID]             what the item to build next needs that was finished after its
                                      plan was written. Run it in a checkout of main
 
-land, tidy, convert and back exit with 2 and a reason if it can't be right, and with 4 if an
+land, tidy and convert exit with 2 and a reason if it can't be right, and with 4 if an
 item was put on hold while it was being built. CHAT=yes: refuse what would need a question.
 NUMBERS: a file for the numbers that were given out. SAME: a file with the new items that mean
 the same as another one, as [{"new": "new-rows", "same_as": "B-12"}]. They land on hold. A new item is docs/backlog/new-SOME-WORDS.md.
@@ -255,7 +255,7 @@ class Backlog:
             add(i)
         return result
 
-    def rows(self, plain=False):
+    def rows(self):
         """The rows of both tables: {'open': [...], 'done': [...]}, each a list of cells"""
         opened = []
         ranked = self.ranked()
@@ -263,8 +263,6 @@ class Backlog:
             h = self.items[i]
             # Not a question, so nobody is asked, but whatever is under "Needs you" isn't built yet.
             first = [d for d in self.needs(i) if self.status(d) == 'open']
-            if plain:  # one table has no dependencies: the order takes care of it, unless one is stuck
-                first = [d for d in first if self.items[d].get('needs_you')]
             wait = f'After {", ".join(first)}' if first else ''
             opened.append([i, h['title'], h.get('size', ''), h.get('plan', ''), h.get('feedback', ''), h.get('needs_you') or wait])
         ended = sorted((i for i in self.items if self.status(i) in ('done', 'dropped')), key=lambda i: (self.items[i].get('finished', ''), number(i)))
@@ -272,13 +270,12 @@ class Backlog:
                   for i in ended for h in [self.items[i]]]
         return {'open': opened, 'done': closed}
 
-    def table(self, plain=False):
+    def table(self):
         text, _ = split(self.files[TABLE])
         text = text.replace(NOTE + '\n', '').replace(NOTE, '')
-        if not plain:
-            head, line, rest = text.partition('\n')
-            text = f'{head}{line}\n{NOTE}\n{rest.lstrip(chr(10))}'
-        for name, rows in self.rows(plain).items():
+        head, line, rest = text.partition('\n')
+        text = f'{head}{line}\n{NOTE}\n{rest.lstrip(chr(10))}'
+        for name, rows in self.rows().items():
             text = text.replace(f'\0{name}\n', ''.join('|' + ''.join(f' {c} |' if c else ' |' for c in r) + '\n' for r in rows))
         return text
 
@@ -484,13 +481,8 @@ def alone(what, rev, today):
             return rev
         files = {p: t for p, t in files.items() if p.startswith((DIR, 'docs/plans/')) or p == TABLE}
         changes, _ = finish(files, there, today, [p for p in files if p.startswith('docs/plans/')])
-    elif what == 'convert':
-        changes = convert(files, there)
     else:
-        if not on_files(there):
-            return rev
-        changes = {p: None for p in there if p.startswith(DIR)}
-        changes[TABLE] = Backlog(files, there).table(plain=True)
+        changes = convert(files, there)
     return write_tree(rev, changes) if changes else rev
 
 
@@ -539,6 +531,8 @@ def main(args):
         if base:
             before, paths = from_git(base, 'docs/backlog', TABLE)
             if on_files(paths):
+                if not on_files(there):
+                    wrong.append(f'{ORDER} was deleted. Put it back')
                 if before.get(TABLE) != files.get(TABLE, '').replace('\r\n', '\n'):
                     wrong.append(f'{TABLE} is written by a script. Put it back with "git checkout {base[:12]} -- {TABLE}", and change the files in docs/backlog/')
                 wrong += [f'{p} was deleted. An item stays: use status: dropped, with a reason' for p in before if p.startswith(DIR) and p not in files]
@@ -557,7 +551,7 @@ def main(args):
     if what == 'reread':
         print(reread(*rest))
         return 0
-    if what in ('held', 'land', 'tidy', 'convert', 'back'):
+    if what in ('held', 'land', 'tidy', 'convert'):
         try:
             if what == 'held':
                 held(*rest)

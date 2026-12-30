@@ -25,7 +25,7 @@ line='^[-*]? *([A-Z]+-[0-9]+) *\| *(looks|works) *\| *([^|]*[^| ]) *$'
 off=$(grep -vE "$line|^[[:space:]]*$|^[Nn]one\.?[[:space:]]*$" "$missed" || true)
 if [[ -n "$off" ]]; then fail "each line of $missed is like \"B-12 | looks | the button is huge on a phone\", with looks or works in the middle, or the file just says none. Fix:"$'\n'"$off"; fi
 
-if ! wrong=$("$(dirname "${BASH_SOURCE[0]}")/check-backlog.py"); then
+if ! wrong=$("$(dirname "${BASH_SOURCE[0]}")/backlog.py" check); then
   fail "this isn't the format the loop can read. Fix it and run this again:"$'\n'"$wrong"
 fi
 git add -A docs

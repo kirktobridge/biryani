@@ -7,7 +7,7 @@ set -euo pipefail
 base=$(git merge-base origin/main HEAD)
 backlog="$(dirname "${BASH_SOURCE[0]:-$0}")/backlog.py"
 if [[ ! -x "$backlog" ]]; then backlog="$BIRYANI/scripts/backlog.py"; fi
-now=$("$backlog" table) # as this branch leaves it, whether that is one table or a file per item
+now=$("$backlog" table) # as this branch leaves it
 asked=$("$backlog" table "$base" | awk -F'|' '
   /^## / { open = ($0 == "## Open") }
   open && /^\| B-/ {

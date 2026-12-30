@@ -5,17 +5,15 @@ description: Capture, triage, and groom backlog items. Use when the user shares 
 
 # Backlog
 
-`docs/BACKLOG.md` is the whole state: an **Open** table in build order, and a
-**Done** table. Biryani's scripts read it, so keep both headings, the columns and
-their order exactly as they are, and never put a `|` inside a cell. A script checks the
-format before anything is reviewed or saved, and sends it back if it's off. Run the
-project's tests after editing it.
+Every item is a file of its own in `docs/backlog/`. A script writes `docs/BACKLOG.md` from
+them: an **Open** table in build order, and a **Done** table. Read that page, never change it.
+A script checks the files before anything is reviewed or saved, and sends them back if
+something is off. Run the project's tests after editing them.
 
-## One file per item
+If `docs/backlog/ORDER.md` doesn't exist, the project still keeps everything in that one table.
+The next run of its build workflow converts it. Wait for that before you change anything.
 
-If `docs/backlog/ORDER.md` exists, the project keeps one file per item. Then `docs/BACKLOG.md`
-is written by a script: read it, never change it. Change the files instead, and read
-"row", "cell" and "column" below as the file and the lines of its header.
+## An item
 
 ```markdown
 ---
@@ -61,14 +59,13 @@ If the user is here and the idea is big or vague, use the interview skill
 2. **Check for overlap** with open and done items, by meaning and not by keyword. Extend an
    open item rather than adding a near-duplicate. Something broken in a done item is a new
    item. If it may be the same as another one and the user isn't here, don't merge or drop
-   either: add it, and ask under **Needs you**, naming the other item.
+   either: add it, and ask under `needs_you`, naming the other item.
 3. **Write the title as the outcome** for the user, in about ten words, clear
-   enough to build from without the original conversation. Next free `B-nn` ID;
-   IDs are never reused.
-4. **Size it** S, M or L, and **place it** in the order: broken things first,
-   then what the user cared most about, then small before large.
+   enough to build from without the original conversation.
+4. **Size it** S, M or L. The script finds its place in the order, unless the user says
+   what should come first.
 5. **Write a plan only if it needs one**: the title can't carry the detail, or
-   there's a real design choice. Then add `docs/plans/plan-N-<slug>.md` covering
+   there's a real design choice. Then add `docs/plans/<slug>.md` covering
    the goal, the approach and what's out of scope. Keep the user's own words
    where they say what they want.
 6. **Check the idea before it can be built.** Work through one real example from
@@ -76,18 +73,18 @@ If the user is here and the idea is big or vague, use the interview skill
    rule that is right on paper but blocks days they really have off). If the user
    is here, talk it through and get their OK. If they aren't, or the idea came
    from Claude or a reviewer rather than from them, put "OK to build?" with the
-   example and the risk under **Needs you**. A plain bug they reported needs no OK.
+   example and the risk under `needs_you`. A plain bug they reported needs no OK.
    If it needs a package or command that isn't allowed under `commands` in
-   `.github/biryani.json`, say that under **Needs you** too.
-7. **Decide on feedback now**, not at build time. Put `ask` under **Feedback** when
+   `.github/biryani.json`, say that under `needs_you` too.
+7. **Decide on feedback now**, not at build time. Put `ask` under `feedback` when
    how it feels matters: a new view or flow, or anything sized L. Leave it blank
    for fixes and small tweaks. An `ask` item still ships; the user then gets a short
    UAT with what only they can judge, while other work carries on. If a new item builds on one that is
-   waiting for feedback, say so under **Needs you**.
+   waiting for feedback, say so under `needs_you`.
 8. If something can't be built until the user decides, put the question in
-   **Needs you**, in plain words with a real example. When the likely answers are
+   `needs_you`, in plain words with a real example. When the likely answers are
    short, end it with them: `Options: first; second (recommended); third`. They
-   become tick boxes for the user, who is asked as soon as it merges. Clear the cell once it's answered,
+   become tick boxes for the user, who is asked as soon as it merges. Take the line out once it's answered,
    or drop the item if the answer is no.
 
 ## Saving a change made in a chat
@@ -99,8 +96,8 @@ unattended run, save it the way that run's instructions say instead.
 
 ## Finishing or dropping an item
 
-With one file per item, set its `status` as described above. Otherwise, move its row to **Done** with `✅ YYYY-MM-DD`, or `✂️ reason` if dropped.
+Set its `status` as described above. A script does the rest.
 
 ## Answering "what's next?"
 
-The top open row with nothing under "Needs you".
+The top open row in `docs/BACKLOG.md` with nothing under "Needs you".
