@@ -221,6 +221,19 @@ them and makes at most 20 pictures: new views, and before and after of each chan
 in several views counts as one. If more changed, the list says which were left out. If comparing
 fails, the check still passes, and the reviewer picks from all of them.
 
+**Looking off is a reason to send it back**, if the change caused it and you'd notice at first glance.
+Smaller things become notes. What you care about is in `review_criteria` in
+`.github/biryani.json`. The loop can't change that list, and both the builder and the reviewer get it.
+
+A fresh Claude does the fixing, so what it needs is written down:
+
+| Who | Leaves behind |
+|---|---|
+| The builder | A `Looks:` line in the commit message for a visual choice that could be taken for a mistake |
+| The reviewer | Which picture, what's off, and what good would look like |
+| Whoever fixes it | Takes that picture again and looks at it before sending it back |
+| [A script](../scripts/last-review.sh) | Gives the next reviewer the earlier review, so it checks that first |
+
 Under each review, [a script](../scripts/pictures-seen.sh) writes how many of those pictures the
 reviewer really opened. It reads that from the record of the run, not from what Claude says.
 The reviewer also has to write a line about each picture. In the first real review it was only told

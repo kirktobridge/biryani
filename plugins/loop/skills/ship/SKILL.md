@@ -102,6 +102,14 @@ above, or in the project's docs, that differs.
 - **Everything is already installed.** Skip any step that sets up the machine.
 - **Let the reviewer see it.** If the project's checks take screenshots and your change
   adds a view they don't show, add it to them.
+- **Look at it the way the user will.** If your change shows on screen, open the pictures of the
+  views it touches, in every theme and size they're taken in, and hold them against the review
+  criteria you were given. Something that works but looks off at first glance gets sent back, so
+  fix it now.
+- **Say what you did on purpose.** If a visual choice could be taken for a mistake, put a line in the
+  commit message that starts with `Looks:` and gives the reason, such as `Looks: the button is
+  bigger than the others, because the plan asks for a thumb-sized target`. The reviewer and
+  whoever fixes this later haven't seen what you saw.
 - **Don't touch `.github/` or `.claude/`.**
 - If the item can't be built without a decision from the user, don't guess. Put the
   question in its **Needs you** cell (`needs_you` in its file), so later runs skip it and the user is asked, and

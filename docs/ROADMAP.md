@@ -46,9 +46,8 @@ file each, and the first one finished that way ([#160](https://github.com/kirkto
   are tested, not how well Claude recognizes the same idea
 - Chats looking for earlier answers, for open work that an idea would undo, and for what the loop
   isn't allowed to do
-- The reviewer opening every picture of what changed. In the first real review with them
-  ([Scheddy #172](https://github.com/kirktobridge/scheddy/pull/172)) it opened 7 of 20. Now it has to
-  write a line about each, and the same small change counts once wherever it is: 17 for that one
+- `review_criteria`, sending back what looks off, and what the builder and the reviewer write down for
+  whoever fixes it
 - Going back with the Release button, and Release refusing a version that doesn't fit
 - The one issue when a project is behind
 - Claude being started on a pull request that has no stamp for [the map](map). The hook that
@@ -83,9 +82,11 @@ it, then less usage, then speed:
 
 1. Biryani checks the screens. Works: 36 seconds on GitHub for 114 views, instead of 4.5 minutes.
 2. The reviewer gets only new and changed pictures, lookalikes grouped, before and after, at most 20.
-   Built, see above. In Scheddy's last eight versions about 50 pictures changed each time, and about 20 after grouping.
+   Works. The first review with them opened 7 of 20 pictures. Since it has to write a line about
+   each, it opens all of them. In Scheddy's last eight versions about 50 pictures changed each time, and about 20 after grouping.
 3. `review_criteria` per project: what the owner notices, such as sizes, contrast and stray boxes. What
    looks off at first glance goes back, with the picture, what's wrong and what good looks like.
+   Built, see above.
 4. Before release, replay what he found himself (a huge button, uneven panels, a stray box) and see
    whether the new review catches it.
 

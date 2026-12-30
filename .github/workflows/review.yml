@@ -134,6 +134,14 @@ jobs:
               "The rest was not reviewed yet, because the UAT is not ready:\n\n\($p)\n\nThe format is under \"Write the UAT\" in the loop:ship skill."}')
             echo "result=$result" >> "$GITHUB_OUTPUT"
           fi
+      - name: Find out why it was sent back before
+        id: before
+        if: steps.uat.outputs.result == ''
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: $BIRYANI/scripts/last-review.sh
       - id: claude
         if: steps.uat.outputs.result == ''
         uses: anthropics/claude-code-action@v1
@@ -182,7 +190,16 @@ jobs:
                whole view is in screenshots/ under the same name. Without that list, open the
                ones in screenshots/ that this change could affect. Look for overlaps, clipping,
                blank areas, unreadable contrast, and anything that changed without the
-               item asking for it. Say in the summary if the change should be visible but no
+               item asking for it. Then judge how it looks, as the user would, who cares about:
+               ${{ steps.settings.outputs.criteria || '(nothing in particular)' }}
+               Something that works but looks off is blocking if this change caused it and the user
+               would notice at first glance, also when the plan or a test allows it. If you
+               hesitate between fine and off, look at the whole view first. Something
+               smaller goes in follow_ups. For each thing that is off, the summary names the
+               picture, what is off, and what good would look like, so that someone who hasn't seen
+               it can fix it. Lines that start with "Looks:" in `git log origin/main..HEAD` are
+               choices the builder made on purpose. Weigh the reason, and then decide for yourself.
+               Say in the summary if the change should be visible but no
                picture shows it, or if a view under "No longer checked" is still needed.
                In `pictures`, write one line for each one you opened: its name and, in at most
                fifteen words, what changed and whether it looks right. A script compares that
@@ -196,6 +213,8 @@ jobs:
             6. These are always blocking: a change under .github/ or .claude/, and
                whatever this project lists here:
                ${{ steps.settings.outputs.rules || '(nothing more)' }}
+
+            ${{ steps.before.outputs.last }}
 
             The project's own checks already passed, so don't rerun them.
             Set verdict to "changes" only for problems that should stop a merge;

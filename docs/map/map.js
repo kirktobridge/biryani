@@ -155,7 +155,7 @@ review:{up:'loop',title:'Tests and review',intro:'Two gates. Machines check firs
  ck:[1,0,'if','Project\'s own\nchecks pass?','','script','The project\'s own tests. It can also list its screens: then a script of Biryani\'s opens each one in a browser, checks it and takes a picture.','templates/.github/workflows/pr.yml'],
  u:[2,0,'if','UAT ready, if\nit needs one?','','script','A missing or half-written UAT goes straight back, before any Claude is used. So does a backlog that is not in the format the loop can read.','scripts/check-uat.sh'],
  rd:[2,1,'process','Second Claude\nreads it','read-only','claude','It decides what "done" should mean before reading how the change describes itself. It looks at pictures of what changed on screen, before and after, and compares new backlog items with every title there is. It can\'t change anything.'],
- v:[2,2,'if','Good to\nmerge?','','claude','Only real problems stop a merge. Smaller notes are kept for your next playtest.'],
+ v:[2,2,'if','Good to\nmerge?','','claude','Real problems stop a merge, and so does something that looks off at first glance. You can list what you care about. Smaller notes are kept for your next playtest.'],
  bk:[1,2,'process','Post what\'s wrong','','script','The review shows up on the pull request. For failed checks, the log is there.','scripts/post-review.sh'],
  n:to(0,2,'The loop','next run fixes it'),
  m:to(2,3,'Merge')
