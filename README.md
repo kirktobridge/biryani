@@ -119,6 +119,23 @@ overwrites.
 
 It writes what it did to `timer.log` in that folder.
 
+### Reading usage for free
+
+Optional. Without this, each run that has work spends one tiny Claude request on finding
+out how much of your plan is used. With it, the timer reads that every 5 minutes, for free.
+
+1. **Give the timer's key one more permission:** **Variables: Read and write**.
+2. **Install Claude Code in the timer's folder**, as the timer's user, with your folder in
+   place of `/path/to`:
+   `cd /path/to && HOME=/path/to bash -c 'curl -fsSL https://claude.ai/install.sh | bash'`
+3. **Sign in:** `HOME=/path/to /path/to/.local/bin/claude`, then `/login`, with your normal
+   Claude account. A `setup-token` key can't see usage. The login stays in that folder. It can
+   use your Claude account, so nobody else should be able to open the folder.
+4. **Check it:** `bash /path/to/biryani-timer.sh --check` ends with both percentages.
+
+When the login runs out, `timer.log` says so and runs go back to the tiny request. Sign in
+again the same way.
+
 After that, everything is changed here, not on the server:
 
 - **How often:** `every` in `policy.json`. It counts within about ten minutes. Turns
@@ -126,8 +143,8 @@ After that, everything is changed here, not on the server:
 - **What the timer does:** [scripts/timer.py](scripts/timer.py). The server fetches the
   released version each time, so a change gets there when you press Release.
 
-Two things still need you: the key, when it expires or a project is added, and the
-`v1` in `biryani-timer.sh`, if there is ever a `v2`.
+Three things still need you: the key, when it expires or a project is added, the Claude
+login if you use it, and the `v1` in `biryani-timer.sh`, if there is ever a `v2`.
 
 ## Versions
 

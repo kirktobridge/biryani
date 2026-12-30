@@ -16,7 +16,7 @@ much, the way you want your usage shared. Today each project looks after itself.
 Biryani gets a **conductor**: a small script that runs often, looks at every project in
 `policy.json`, and starts the one whose turn it is. No Claude needed to decide.
 
-1. Read the Claude usage once, not once per project.
+1. Read the Claude usage once, not once per project. *Built 2026-12-30, in the timer.*
 2. Ask each project whether there is work, without starting a build.
 3. Pick a project by the rules below, and start its run.
 

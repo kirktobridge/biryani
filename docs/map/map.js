@@ -18,7 +18,7 @@ ideas:['io','Your ideas','','Anything you want built, big or small. This is wher
 interview:['process','Interview','a live chat, or a form\nfor small things'],
 'idea-check':['process','Idea check','real example, risk,\nyour OK'],
 backlog:['store','Backlog','in build order'],
-nas:['end','NAS timer','set in Biryani','Your home server starts each project as often as "every" in policy.json says. It mostly restarts things after a pause, a failure or a quiet spell, because runs already go back to back. If the server is off, nothing does this job.','scripts/timer.py'],
+nas:['end','NAS timer','set in Biryani','Your home server starts each project as often as "every" in policy.json says. It mostly restarts things after a pause, a failure or a quiet spell, because runs already go back to back. It also reads how much of your Claude plan is used and tells the projects. If the server is off, nothing does this job.','scripts/timer.py'],
 pick:['if','What\nneeds doing?',''],
 usage:['if','Usage\nunder 70%?',''],
 wait:['wait','Wait for\nthe timer','','The run ends without doing any work. The next timer tries again, once there is room.','scripts/check-usage.sh'],
@@ -113,7 +113,8 @@ pick:{up:'loop',title:'What needs doing?',intro:'A plain script asks these in or
 usage:{up:'loop',title:'Usage under 70%?',intro:'Keeps room on your Claude plan for your own use. The limit is max_usage in policy.json, and it counts right away in every project.',file:'scripts/check-usage.sh',
  nodes:{
  i:to(0,0,'What needs doing?'),
- ask:[1,0,'process','Read the meters','one tiny request','claude','It sends Claude a one-word question on the smallest model, and reads the 5-hour and weekly percentages that come back.','scripts/claude-usage.sh'],
+ srv:[1,0,'if','Recent reading\nfrom the server?','','script','Your home server reads the 5-hour and weekly percentages every 5 minutes, which costs nothing. Older than 15 minutes does not count.','scripts/claude-usage.sh'],
+ ask:[1,1,'process','Ask Claude','one tiny request','claude','Only without a recent reading. It sends Claude a one-word question on the smallest model, and reads the percentages that come back.','scripts/claude-usage.sh'],
  lim:[2,0,'if','Plan limit\nreached?','','script','This stops every run, also the ones you start.'],
  s1:[3,0,'wait','Wait','','script','It tries again on a later timer.'],
  hand:[2,1,'if','Started\nby hand?','','script','If you started it yourself, you have decided it is worth it.'],
@@ -123,7 +124,7 @@ usage:{up:'loop',title:'Usage under 70%?',intro:'Keeps room on your Claude plan 
  s2:[1,3,'wait','Wait','','script','The run\'s summary says why. The check comes before the work, so one run can still end above the limit.'],
  go:to(3,1,'Claude does one step')
  },go:{i:'pick',go:'build'},
- edges:['i.r>ask.l','ask.r>lim.l','lim.r>s1.l|yes','lim.b>hand.t|no','hand.r>go.l|yes','hand.b>read.t|no','read.l>s3.r|no','read.b>over.t|yes','over.l>s2.r|yes','over.r>go.b|no']},
+ edges:['i.r>srv.l','srv.r>lim.l|yes','srv.b>ask.t|no','ask.r>lim.l','lim.r>s1.l|yes','lim.b>hand.t|no','hand.r>go.l|yes','hand.b>read.t|no','read.l>s3.r|no','read.b>over.t|yes','over.l>s2.r|yes','over.r>go.b|no']},
 build:{up:'loop',title:'Claude does one step',intro:'One job per run, for at most 50 minutes. This is where most of your Claude usage goes.',file:'.github/workflows/build.yml',
  nodes:{
  prep:[0,0,'process','Get ready','newest main, install','script','Fetches the project and installs what it needs. Work that already has a branch gets the newest main merged in first, so Claude only sorts out what really clashes. Different items in the backlog never do. If something the item depends on shipped after its plan was written, the builder is told to check the plan first.','scripts/prepare.sh'],

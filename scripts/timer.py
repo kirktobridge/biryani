@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Starts each project's next run when it's due. The home server runs this every few
-minutes, through server/biryani-timer.sh. No Claude needed.
+"""Starts each project's next run when it's due, and tells the projects how much of the
+Claude plan is used. The home server runs this every few minutes, through
+server/biryani-timer.sh. It spends no Claude usage.
 
   timer.py FOLDER            starts what is due
   timer.py FOLDER --check    only says what it would do
@@ -11,11 +12,16 @@ one from this version, so a change there counts right away.
 
 FOLDER keeps the last policy.json that could be read, and when each project was started.
 GH_TOKEN is a key with Actions access to every project that has "every".
+
+Usage is only read if Claude Code is installed and signed in inside FOLDER (see README).
+It goes into each project's CLAUDE_USAGE variable, which needs Variables access too.
+Without it, a run asks Claude itself: scripts/claude-usage.sh.
 """
 import argparse
 import json
 import os
 import re
+import subprocess
 import sys
 import urllib.error
 import urllib.request
@@ -24,6 +30,7 @@ from pathlib import Path
 
 WORKFLOW = "build-next.yml"
 LEAST = 5  # minutes. A typo must never start runs back to back.
+VARIABLE = "CLAUDE_USAGE"
 
 
 def say(text):
@@ -70,11 +77,79 @@ def turn(moment, every):
     return int(moment.timestamp() // (every * 60))
 
 
+def read_usage(folder):
+    """(5-hour percentage, weekly percentage), or why there is no reading. Claude Code
+    answers /usage itself, without using the plan. The model, tools and budget are only a
+    safety net, in case a later version ever treats it as a message."""
+    claude = folder / ".local/bin/claude"
+    if not claude.exists():
+        return "Claude Code is not installed in this folder"
+    try:
+        # Its home is this folder, and it never gets to see the GitHub key.
+        answer = subprocess.run(
+            [str(claude), "-p", "/usage", "--safe-mode", "--no-session-persistence",
+             "--model", "haiku", "--tools", "", "--max-budget-usd", "0.01"],
+            cwd=folder, env={"HOME": str(folder), "PATH": os.environ.get("PATH", os.defpath)},
+            stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace",
+            timeout=60).stdout
+    except (OSError, subprocess.SubprocessError) as problem:
+        return f"Claude Code did not answer ({type(problem).__name__})"
+    found = [re.search(rf"^\s*Current {what}:\s*(\d+)(?:\.\d+)?% used", answer, re.M)
+             for what in ("session", r"week \(all models\)")]
+    if not all(found):
+        return "Claude Code gave no percentages. Is it still signed in?"
+    return tuple(int(one[1]) for one in found)
+
+
+def share_usage(name, token, usage, now):
+    value = {"name": VARIABLE,
+             "value": f"five_hour={usage[0]} week={usage[1]} at={int(now.timestamp())}"}
+    try:
+        ask(name, f"variables/{VARIABLE}", token, value, "PATCH")
+    except urllib.error.HTTPError as problem:
+        if problem.code != 404:
+            raise
+        ask(name, "variables", token, value)  # the first time
+
+
+def say_once(folder, text):
+    """Only when it changes. This runs every few minutes, and would fill the log."""
+    saved = folder / "usage-state.txt"
+    if (saved.read_text() if saved.exists() else "") != text:
+        say(text)
+        write(saved, text)
+
+
+def usage_round(folder, names, token, now):
+    """Never a reason not to start a project."""
+    if not (folder / ".local/bin/claude").exists():
+        return
+    usage = read_usage(folder)
+    if isinstance(usage, str):
+        say_once(folder, f"Usage: {usage}")
+        return
+    problems = []
+    for name in names:
+        try:
+            share_usage(name, token, usage, now)
+        except urllib.error.HTTPError as problem:
+            why = {401: "the key is wrong or has expired",
+                   403: "the key has no Variables access to it",
+                   404: "the key has no access to it"}.get(problem.code, problem.reason)
+            problems.append(f"{name}: could not save it ({problem.code}): {why}")
+        except OSError as problem:
+            problems.append(f"{name}: could not reach GitHub: {problem}")
+    say_once(folder, "Usage: " + ("; ".join(problems) or "read and shared with the projects"))
+
+
 def start(name, token):
+    ask(name, f"workflows/{WORKFLOW}/dispatches", token, {"ref": "main", "inputs": {"timer": True}})
+
+
+def ask(name, path, token, data, method="POST"):
     request = urllib.request.Request(
-        f"{os.environ.get('API_URL', 'https://api.github.com')}/repos/{name}"
-        f"/actions/workflows/{WORKFLOW}/dispatches",
-        data=json.dumps({"ref": "main", "inputs": {"timer": True}}).encode(), method="POST",
+        f"{os.environ.get('API_URL', 'https://api.github.com')}/repos/{name}/actions/{path}",
+        data=json.dumps(data).encode(), method=method,
         headers={"Authorization": f"Bearer {token}", "User-Agent": "biryani-timer",
                  "Accept": "application/vnd.github+json"})
     urllib.request.urlopen(request, timeout=30).close()
@@ -91,6 +166,7 @@ def main(arguments=None, now=None):
         sys.exit("There is no key. Put it in GH_TOKEN.")
 
     policy, starts, failed = read_policy(folder), read_starts(folder), False
+    due_now, active = [], []
     for name, own in policy["projects"].items():
         settings = {**{k: v for k, v in policy.items() if k != "projects"},
                     **(own if isinstance(own, dict) else {})}
@@ -116,8 +192,23 @@ def main(arguments=None, now=None):
                 + (f"last started {last.astimezone():%a %H:%M}, " if last else "never started, ")
                 + ("due now" if due else f"next at {after:%a %H:%M}"))
             continue
-        if not due:
-            continue
+        active.append(name)
+        if due:
+            due_now.append(name)
+
+    if options.check:
+        usage = read_usage(folder)
+        say(f"Usage: {usage}" if isinstance(usage, str) else
+            f"Usage: {usage[0]}% of the 5-hour limit, {usage[1]}% of the weekly limit")
+        return 1 if failed else 0
+
+    # First, so that the runs started below see the newest numbers.
+    try:
+        usage_round(folder, active, token, now)
+    except Exception as problem:  # whatever it is, starting projects matters more
+        say(f"Usage: something went wrong: {problem}")
+
+    for name in due_now:
         try:
             start(name, token)
         except urllib.error.HTTPError as problem:

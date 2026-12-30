@@ -8,7 +8,9 @@ if [[ "$MODE" == stop ]]; then echo 'mode=stop' >> "$GITHUB_OUTPUT"; exit 0; fi
 if [[ "$MODE" == recheck ]]; then echo 'mode=recheck' >> "$GITHUB_OUTPUT"; exit 0; fi
 "$BIRYANI/scripts/claude-usage.sh" > "$RUNNER_TEMP/usage.env"
 source "$RUNNER_TEMP/usage.env"
-echo "Claude usage before this run: ${five_hour:-?}% of the 5-hour limit, ${week:-?}% of the weekly limit ($status)." | tee -a "$GITHUB_STEP_SUMMARY"
+how='Asked Claude, with one tiny request.'
+if [[ "${read_by:-}" == server ]]; then how='Read by the home server, for free.'; fi
+echo "Claude usage before this run: ${five_hour:-?}% of the 5-hour limit, ${week:-?}% of the weekly limit ($status). $how" | tee -a "$GITHUB_STEP_SUMMARY"
 skip=
 # A warning or a refusal says enough without the percentages.
 readable=yes
