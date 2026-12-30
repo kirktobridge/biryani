@@ -177,12 +177,16 @@ jobs:
                example in the plan that has no test with that same outcome.
             4. Look at the pictures of the app with the Read tool, if there are any. If
                screenshots/changed/list.md exists, read it, then open every picture under "Look
-               at these": each shows one change, before and after, or a new view. The whole view
-               is in screenshots/ under the same name. Without that list, open the
+               at these", also when you expect it to be fine: each shows a change that no other
+               one shows, before and after, or a new view. You can open several at once. The
+               whole view is in screenshots/ under the same name. Without that list, open the
                ones in screenshots/ that this change could affect. Look for overlaps, clipping,
                blank areas, unreadable contrast, and anything that changed without the
                item asking for it. Say in the summary if the change should be visible but no
                picture shows it, or if a view under "No longer checked" is still needed.
+               In `pictures`, write one line for each one you opened: its name and, in at most
+               fifteen words, what changed and whether it looks right. A script compares that
+               list with the ones you really opened.
             5. If the change adds or edits docs/uat/, judge each case as the person who has to
                do it. Blocking: steps that don't match what was built or can't be done on
                the live app, and any case a test or a headless browser could settle (does
@@ -206,7 +210,7 @@ jobs:
             --model opus
             --max-turns 80
             --allowedTools "Read,Grep,Glob,Bash(git diff:*),Bash(git log:*),Bash(git show:*)"
-            --json-schema '{"type":"object","properties":{"verdict":{"type":"string","enum":["pass","changes"]},"summary":{"type":"string"},"follow_ups":{"type":"array","maxItems":3,"items":{"type":"string"}}},"required":["verdict","summary","follow_ups"]}'
+            --json-schema '{"type":"object","properties":{"verdict":{"type":"string","enum":["pass","changes"]},"summary":{"type":"string"},"pictures":{"type":"array","items":{"type":"object","properties":{"name":{"type":"string"},"seen":{"type":"string"}},"required":["name","seen"]}},"follow_ups":{"type":"array","maxItems":3,"items":{"type":"string"}}},"required":["pictures","verdict","summary","follow_ups"]}'
       - name: Count the pictures it opened
         id: pictures
         if: steps.claude.outcome == 'success'

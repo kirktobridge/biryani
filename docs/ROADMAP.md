@@ -46,8 +46,9 @@ file each, and the first one finished that way ([#160](https://github.com/kirkto
   are tested, not how well Claude recognizes the same idea
 - Chats looking for earlier answers, for open work that an idea would undo, and for what the loop
   isn't allowed to do
-- Giving the reviewer only pictures of what changed, before and after, and counting the ones it opened.
-  Tried outside GitHub on 2026-12-30 with a real Scheddy change: 20 pictures instead of 121
+- The reviewer opening every picture of what changed. In the first real review with them
+  ([Scheddy #172](https://github.com/kirktobridge/scheddy/pull/172)) it opened 7 of 20. Now it has to
+  write a line about each, and the same small change counts once wherever it is: 17 for that one
 - Going back with the Release button, and Release refusing a version that doesn't fit
 - The one issue when a project is behind
 - Claude being started on a pull request that has no stamp for [the map](map). The hook that

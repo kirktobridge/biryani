@@ -223,6 +223,8 @@ fails, the check still passes, and the reviewer picks from all of them.
 
 Under each review, [a script](../scripts/pictures-seen.sh) writes how many of those pictures the
 reviewer really opened. It reads that from the record of the run, not from what Claude says.
+The reviewer also has to write a line about each picture. In the first real review it was only told
+to open them all, and it opened 7 of 20.
 
 ## Good to know
 

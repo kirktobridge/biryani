@@ -467,7 +467,7 @@ const page={state:p,on(k,f){p[k]=f},setDefaultTimeout(){},clock:{setFixedTime:as
 getByText:(t)=>({filter:()=>({count:async()=>+(t==='Hello')})}),locator:()=>({innerText:async()=>p.url.includes('blank')?' ':'Hello'}),
 screenshot:async({path,fullPage})=>require('fs').writeFileSync(path,JSON.stringify({now:p.now,url:p.url,fullPage,...c}))}
 return {newPage:async()=>page,close:async()=>{}}},
-newPage:async()=>{const had={};return {close:async()=>{},evaluate:async(f,{name,after})=>{if(had[after])return {like:had[after]};had[after]=name;return {count:1,picture:after}}}}})}"""
+newPage:async()=>{const had={};return {close:async()=>{},evaluate:async(f,{name,after})=>{if(had[after])return {like:[had[after]]};had[after]=name;return {count:1,picture:after}}}}})}"""
 def screens(name,views,ok,more='',env={},settings={'screens':'views.cjs'},busy=False,main=None):
     if ONLY not in 'screens: '+name: return
     d=Path(tempfile.mkdtemp()); (d/'.github').mkdir(); shutil.copytree(f'{ROOT}/synced/.github/biryani',d/'.github/biryani')
@@ -516,7 +516,7 @@ screens('an app that does not start: says why',f"[{V('a')}]",lambda r,p:r.return
 screens('no list of views: says so',f"[{V('a')}]",lambda r,p:r.returncode==1 and '"screens"' in r.stderr,settings={})
 ON={'screens':'views.cjs'}; only=lambda p:{k for k in p if k.startswith('changed/')}
 screens('compared with main: new, changed once, lookalike, same and gone',f"[{V('a',"path:'2'")},{V('b',"path:'2'")},{V('c')},{V('n',"path:'3'")}]",
-    lambda r,p:r.returncode==0 and only(p)=={'changed/list.md','changed/a.png','changed/n.png'} and 'changed/a.png`: before and after. The same change shows in b' in p['changed/list.md'] and 'changed/n.png`: a new view' in p['changed/list.md'] and '2 changed, 1 new, 1 gone' in r.stdout and p['changed/list.md'].rstrip().endswith('- old') and set(p)-only(p)=={'a.png','b.png','c.png','n.png'},
+    lambda r,p:r.returncode==0 and only(p)=={'changed/list.md','changed/a.png','changed/n.png'} and 'changed/a.png`: before and after. The same shows in b' in p['changed/list.md'] and 'changed/n.png`: a new view' in p['changed/list.md'] and '2 changed, 1 new, 1 gone' in r.stdout and p['changed/list.md'].rstrip().endswith('- old') and set(p)-only(p)=={'a.png','b.png','c.png','n.png'},
     main=(f"[{V('a',"path:'1'")},{V('b',"path:'1'")},{V('c')},{V('old')}]",ON))
 screens('compared with main: nothing looks different',f"[{V('a')}]",lambda r,p:r.returncode==0 and only(p)=={'changed/list.md'} and 'Nothing looks different' in p['changed/list.md'],more='/**/',main=(f"[{V('a')}] /* old */",ON))
 screens('compared with main: at most 20, and says what is left out','['+','.join(V(f'v{n}') for n in range(10,33))+']',lambda r,p:r.returncode==0 and len(only(p))==21 and p['changed/list.md'].count('- `screenshots/v')==3 and '3 left out' in r.stdout,main=(f"[{V('a')}]",ON))
