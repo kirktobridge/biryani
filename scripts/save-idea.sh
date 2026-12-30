@@ -12,7 +12,6 @@
 # newest main. Running it again after a failure is safe.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/branch-names.sh"
-source "$(dirname "${BASH_SOURCE[0]}")/backlog-git.sh"
 fail() { printf 'NOT SAVED: %s\n' "$1" >&2; exit 1; }
 
 draft=false seen=
@@ -60,13 +59,13 @@ if [[ -n "$ignored" ]]; then
   fail "the project's .gitignore leaves these out: commit them with \"git add -f\" if they belong to it, or move them out of docs/plans."$'\n'"$(head -10 <<< "$ignored")"
 fi
 mine=$(git commit-tree "$(GIT_INDEX_FILE="$index/index" git write-tree)" -p "$base" -m mine)
-ids() { git show "$1:docs/BACKLOG.md" | grep -oE '^\| *B-[0-9]+' | tr -d '| ' | sort -u; }
-taken=$(comm -12 <(comm -13 <(ids "$base") <(ids "$mine")) <(comm -13 <(ids "$base") <(ids origin/main)))
-if [[ -n "$taken" ]]; then fail "main already uses ${taken//$'\n'/, }. Take the next free ID, and run this again."; fi
-if ! merged=$(backlog_git merge-tree --write-tree origin/main "$mine"); then
+if ! git cat-file -e origin/main:docs/backlog/ORDER.md 2> /dev/null; then
+  fail 'this project still keeps its backlog in one table. The next run of its build workflow turns that into one file per item. Start one, wait until it is done, and begin again from the newest origin/main.'
+fi
+if ! merged=$(git merge-tree --write-tree origin/main "$mine"); then
   fail 'main changed the same item or the same lines. Start again from origin/main, make the change there, and run this again.'
 fi
-# One file per item: would it land like this? The numbers are only given out when it does.
+# Would it land like this? The numbers are only given out when it does.
 if ! wrong=$(CHAT=yes "$(dirname "${BASH_SOURCE[0]}")/backlog.py" land "$merged" origin/main "$mine" 2>&1 > /dev/null); then
   fail "$wrong"$'\n'"Sort that out and run this again."
 fi
@@ -76,15 +75,6 @@ news=$("$(dirname "${BASH_SOURCE[0]}")/backlog.py" news "$seen" origin/main "$mi
 if [[ -n "$news" ]]; then
   fail "other items landed on main while you were talking. Compare them with yours by meaning:"$'\n\n'"$news"$'\n\n'"If one is the same idea, or changes yours, sort that out with the user first. If not, run this again with this in front: --seen $(git rev-parse --short=12 origin/main)"
 fi
-if ! wrong=$(git show "$merged:docs/BACKLOG.md" | "$(dirname "${BASH_SOURCE[0]}")/check-backlog.py" -); then
-  fail "this isn't the format the loop can read. Fix it and run this again:"$'\n'"$wrong"
-fi
-for plan in $(git diff --name-only --diff-filter=A --no-renames origin/main "$merged" -- docs/plans); do
-  if [[ "$plan" =~ /plan-([0-9]+)- ]] &&
-    (( $(git ls-tree --name-only "$merged" docs/plans/ | grep -c "/plan-${BASH_REMATCH[1]}-") > 1 )); then
-    fail "main already has a plan ${BASH_REMATCH[1]}. Take the next free number, and run this again."
-  fi
-done
 sign=()
 if [[ "$(git config --type=bool commit.gpgsign || true)" == true ]]; then sign=(-S); fi
 commit=$(git commit-tree ${sign[@]+"${sign[@]}"} "$merged" -p origin/main -F "$message")
@@ -111,4 +101,4 @@ if [[ -z "$url" ]]; then
 fi
 if [[ -z "$url" ]]; then half; fi
 echo "SAVED: $url"
-if git cat-file -e HEAD:docs/backlog/ORDER.md 2> /dev/null; then echo 'New items get their number when this is merged. It shows up in a comment there.'; fi
+echo 'New items get their number when this is merged. It shows up in a comment there.'

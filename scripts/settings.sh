@@ -18,9 +18,6 @@ fi
 if ! jq -e '[.review_criteria // [], .review_notes // []] | all(type == "array" and all(type == "string"))' "$file" > /dev/null; then
   echo '::error::"review_criteria" and "review_notes" in .github/biryani.json must each be a list of sentences.'; exit 1
 fi
-if ! jq -e '(.backlog // "table") | IN("table", "files")' "$file" > /dev/null; then
-  echo '::error::"backlog" in .github/biryani.json is "files" or "table".'; exit 1
-fi
 {
   jq -r '
     "node=\(.node // "")",
