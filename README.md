@@ -83,7 +83,8 @@ What goes in `.github/biryani.json`:
 | `backlog` | `"files"` keeps one file per item in `docs/backlog/`, and a script writes `docs/BACKLOG.md` from them. The next run without open work converts it. Leave it out for one table, and take it out to go back |
 | `screens` | The file that lists the views to check in a browser. Biryani then keeps [the script that checks them](docs/HOW-IT-WORKS.md#checking-the-screens) in your project. Leave it out if you don't use that |
 | `always_block` | Changes the reviewer must never let through |
-| `review_criteria` | What you care about in how the app looks, one sentence each. Claude holds its own work against it while building, and the reviewer sends back what looks off at first glance |
+| `review_criteria` | How the app has to look, one sentence each. A change that breaks one goes back, so only list what you can point at, such as "Buttons are a normal size for what they do" |
+| `review_notes` | The same, for matters of taste, such as "Labels are short and plain". What breaks one is only noted under the review |
 | `site` | Address of the live app, for UAT and playtest issues |
 | `live_workflow` | Workflow file that publishes the app, started after each merge |
 | `feedback_note` | Reminder shown wherever you're asked for feedback |

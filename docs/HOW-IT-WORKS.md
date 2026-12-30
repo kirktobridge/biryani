@@ -228,26 +228,29 @@ them and makes at most 20 pictures: new views, and before and after of each chan
 in several views counts as one. If more changed, the list says which were left out. If comparing
 fails, the check still passes, and the reviewer picks from all of them.
 
-**Looking off is a reason to send it back**, if the change caused it and you'd notice at first glance.
-Smaller things become notes. What you care about is in `review_criteria` in
-`.github/biryani.json`. The loop can't change that list, and both the builder and the reviewer get it.
+**A separate Claude looks at the pictures, and a script decides.** It gets only the pictures and the
+project's criteria, and says for each one whether it's broken, where, and whether that was so before.
+A reviewer who may also decide what matters notices flaws and then calls them minor: that let a box
+through that the owner found later.
 
-For each picture, the reviewer first has to name the oddest thing in it. That list is folded away
-under the review, so you can see what it noticed and let pass.
-
-A fresh Claude does the fixing, so what it needs is written down:
-
-| Who | Leaves behind |
+| What | What happens |
 |---|---|
-| The builder | A `Looks:` line in the commit message for a visual choice that could be taken for a mistake |
-| The reviewer | Which picture, what's off, and what good would look like |
-| Whoever fixes it | Takes that picture again and looks at it before sending it back |
-| [A script](../scripts/last-review.sh) | Gives the next reviewer the earlier review, so it checks that first |
+| The change breaks something in `review_criteria` | It goes back, with the place and what good would look like |
+| The change breaks something in `review_notes` | It's noted under the review, folded away |
+| It was like that before | Nothing. This change didn't do it |
+| Text is newly cut off or on top of other text, or a button can't be reached | It goes back. [A script](../synced/.github/biryani/probe.cjs) finds these in the page itself, by any app's standard, so there's no list to maintain |
+| It went back for its looks twice already | It's merged, and what's left goes on your next playtest |
 
-Under each review, [a script](../scripts/pictures-seen.sh) writes how many of those pictures the
-reviewer really opened. It reads that from the record of the run, not from what Claude says.
-The reviewer also has to write a line about each picture. In the first real review it was only told
-to open them all, and it opened 7 of 20.
+Both lists are in `.github/biryani.json`, where the loop can't change them. [One more script](../scripts/pictures-seen.sh)
+writes under the review how many of the pictures were really opened. It reads that from the record of
+the run, not from what Claude says.
+
+A fresh Claude does the fixing, so what it needs is written down: the reviewer says where and what
+good would look like, the builder explains unusual choices in a `Looks:` line in the commit message, and
+[the next reviewer](../scripts/last-review.sh) gets the earlier review.
+
+**This only suits apps that run in a browser.** Taking the pictures and measuring the page do. Comparing
+and judging them would work for any pictures. Without `screens`, the rest of the loop is the same.
 
 ## Good to know
 

@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# The last review that asked for changes on this pull request, for the next reviewer. That
+# How often this pull request was sent back for its looks, and the last review that asked for changes on this pull request, for the next reviewer. That
 # one starts fresh and can't read comments. Only what Biryani posted itself counts.
 set -euo pipefail
-last=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/comments?per_page=100" --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("### Review: "))) | {body}' |
-  jq -rs 'last | .body // "" | select(startswith("### Review: changes needed")) | split("\n[Screenshots and full run]")[0]')
+reviews=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/comments?per_page=100" --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("### Review: "))) | {body}' | jq -s .)
+echo "rounds=$(jq '[.[] | select(.body | contains("<!-- biryani:looks -->"))] | length' <<< "$reviews")" >> "$GITHUB_OUTPUT"
+last=$(jq -r 'last | .body // "" | select(startswith("### Review: changes needed")) | split("\n[Screenshots and full run]")[0]' <<< "$reviews")
 if [[ -z "$last" ]]; then exit 0; fi
 end="end-$RANDOM$RANDOM$RANDOM"
 {

@@ -7,6 +7,7 @@
   "checks": ["npm test"],
   "always_block": [],
   "review_criteria": [],
+  "review_notes": [],
   "site": "",
   "live_workflow": "",
   "feedback_note": "This page may be public, so leave out private details."

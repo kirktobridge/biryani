@@ -104,8 +104,8 @@ above, or in the project's docs, that differs.
   adds a view they don't show, add it to them.
 - **Look at it the way the user will.** If your change shows on screen, open the pictures of the
   views it touches, in every theme and size they're taken in, and hold them against the review
-  criteria you were given. Something that works but looks off at first glance gets sent back, so
-  fix it now.
+  criteria you were given. What breaks one gets sent back, so fix it now. The same goes for what the
+  project's browser check lists under "Worth a look", if your change did it.
 - **Say what you did on purpose.** If a visual choice could be taken for a mistake, put a line in the
   commit message that starts with `Looks:` and gives the reason, such as `Looks: the button is
   bigger than the others, because the plan asks for a thumb-sized target`. The reviewer and
