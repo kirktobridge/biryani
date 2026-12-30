@@ -280,6 +280,9 @@ jobs:
             isn't finished by then, commit, push, and end without a pull request. The next
             run carries on from your branch.
 
+            The review criteria, for anything that shows on screen:
+            ${{ steps.settings.outputs.criteria || '(nothing in particular)' }}
+
             If the item is marked "ask", check its UAT before you open the pull request, by
             running exactly: ${{ env.BIRYANI }}/scripts/check-uat.sh
           claude_args: ${{ steps.settings.outputs.claude_args }}
@@ -315,7 +318,11 @@ jobs:
             up any conflict markers an earlier run left.
 
             Fix each blocking problem at its cause;
-            never loosen a test to get past it. If the review is wrong about something,
+            never loosen a test to get past it. If something looked off, take that picture
+            again after your fix, open it, and hold it against what the review says good would look
+            like and against these criteria:
+            ${{ steps.settings.outputs.criteria || '(nothing in particular)' }}
+            If the review is wrong about something,
             say why in a comment on the pull request. Verify it the way the loop:ship skill
             says. If the item is marked "ask", make sure docs/uat/ still matches what the
             app does, and run exactly: ${{ env.BIRYANI }}/scripts/check-uat.sh

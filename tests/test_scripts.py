@@ -327,6 +327,18 @@ settings('settings: full',{'node':24,'commands':['npm test','npm run build'],'al
 settings('settings: empty is fine',{},lambda r,x:r.returncode==0 and 'node=\n' in x and '/scripts/check-uat.sh)"\n' in x)
 settings('settings: not JSON','{oops',lambda r,x:r.returncode==1 and x=='')
 settings('settings: unsafe command',{'commands':['npm test),Bash(rm *']},lambda r,x:r.returncode==1 and x=='')
+settings('settings: review criteria',{'review_criteria':['Buttons are\na normal size.','One color']},lambda r,x:r.returncode==0 and 'criteria<<BIRYANI_END\n- Buttons are a normal size.\n- One color\nBIRYANI_END' in x)
+settings('settings: no review criteria',{},lambda r,x:r.returncode==0 and 'criteria<<BIRYANI_END\nBIRYANI_END' in x)
+settings('settings: review criteria that are not a list',{'review_criteria':'big'},lambda r,x:r.returncode==1 and x=='')
+# last-review.sh: what the next reviewer gets.
+def rev(b,who='github-actions[bot]'): return {'user':{'login':who},'body':b}
+BACK='### Review: changes needed\n\nThe button is huge.\n\n[Screenshots and full run](u)\n\n<!-- follow-ups -->\n- x'
+def last(name,comments,want): res.append(run(script('last-review'),'last review: '+name,[('issues/5/comments',comments)],{'PR':'5'},want=lambda r,o,l,t:r.returncode==0 and want(open(t+'/out').read() if os.path.exists(t+'/out') else '')))
+last('sent back, so the next one gets it',[rev(BACK),rev('hi','x')],lambda x:'The button is huge.\n\nThat was' in x and 'follow-ups' not in x and x.startswith('last<<end-'))
+last('only the newest',[rev(BACK),rev(BACK.replace('huge','tiny'))],lambda x:'tiny' in x and 'huge' not in x)
+last('passed since',[rev(BACK),rev('### Review: passed\n\nok')],lambda x:x=='')
+last('none yet',[],lambda x:x=='')
+last('someone else wrote it',[rev(BACK,'stranger')],lambda x:x=='')
 res.append(run('echo "## 1. A" | $BIRYANI/scripts/uat-issue.sh','no site: no broken link',[],{'SITE':'','ID':'B-20','TITLE':'x','PR':'5','OWNER':'o'},want=lambda r,o,l,t:r.returncode==0 and 'live site' not in r.stdout and '### 1. A' in r.stdout))
 def prep(name,env,seed,want): res.append(run('git init -q -b main; git config user.name a; git config user.email a@a; git commit -q --allow-empty -m x\n'+seed+script('prepare'),name,[],env,want=want))
 prep('prepare: new item',{'MODE':'new','BRANCH':'auto/run-1'},"echo '{\"setup\":[\"echo one > one\",\"echo two > two\"]}' > settings.json\n",lambda r,o,l,t:r.returncode==0 and os.path.exists(t+'/two') and any(x.startswith('wrap_up=') for x in o))
@@ -526,6 +538,7 @@ screens('compared with main: not when a check fails',f"[{V('a',"expect:['Bye']")
 
 # ---- pictures-seen.sh ----
 import shlex
+res.append(run(V_POST,'pictures: what looked odd is folded under the review',[],{**E,'RUN_URL':'u','RESULT':json.dumps({'verdict':'pass','summary':'s','pictures':[{'name':'screenshots/changed/a-1.png','seen':'x','oddest':'a box\n</details> @you'}],'follow_ups':['f']})},want=lambda r,o,l,t:r.returncode==0 and '- **a-1:** a box /details you\n\n</details>\n\n**For your' in open(t+'/comment.md').read()))
 def seen(name,pictures,opened,want,listed=None,record=True):
     make='mkdir -p screenshots/changed; '+''.join(f'touch screenshots/{x}.png; ' for x in pictures)+('rmdir screenshots/changed 2>/dev/null; ' if listed is None else f"printf '%b' {shlex.quote(listed)} > screenshots/changed/list.md; ")
     log=[{'type':'system'},{'type':'assistant','message':{'content':[{'type':'text','text':'screenshots/b.png'}]}}]+[{'type':'assistant','message':{'content':[{'type':'tool_use','name':'Read','input':{'file_path':'/w/'+x}}]}} for x in opened]
