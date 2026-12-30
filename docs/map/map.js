@@ -117,11 +117,13 @@ usage:{up:'loop',title:'Usage under 70%?',intro:'Keeps room on your Claude plan 
  lim:[2,0,'if','Plan limit\nreached?','','script','This stops every run, also the ones you start.'],
  s1:[3,0,'wait','Wait','','script','It tries again on a later timer.'],
  hand:[2,1,'if','Started\nby hand?','','script','If you started it yourself, you have decided it is worth it.'],
- over:[2,2,'if','70% or more\non either?','','script','Either the 5-hour or the weekly meter is enough to skip the turn.'],
- s2:[1,2,'wait','Wait','','script','The run\'s summary says why. The check comes before the work, so one run can still end above the limit.'],
+ read:[2,2,'if','Meters\nreadable?','','script','Without a reading there is no telling how much room is left.','scripts/check-usage.sh'],
+ s3:[1,2,'wait','Wait, and\ntell you','','script','The first time it only leaves an issue. The second time in a row you are notified. The issue closes itself once a reading works.','scripts/no-reading.sh'],
+ over:[2,3,'if','70% or more\non either?','','script','Either the 5-hour or the weekly meter is enough to skip the turn.'],
+ s2:[1,3,'wait','Wait','','script','The run\'s summary says why. The check comes before the work, so one run can still end above the limit.'],
  go:to(3,1,'Claude does one step')
  },go:{i:'pick',go:'build'},
- edges:['i.r>ask.l','ask.r>lim.l','lim.r>s1.l|yes','lim.b>hand.t|no','hand.r>go.l|yes','hand.b>over.t|no','over.l>s2.r|yes','over.r>go.b|no']},
+ edges:['i.r>ask.l','ask.r>lim.l','lim.r>s1.l|yes','lim.b>hand.t|no','hand.r>go.l|yes','hand.b>read.t|no','read.l>s3.r|no','read.b>over.t|yes','over.l>s2.r|yes','over.r>go.b|no']},
 build:{up:'loop',title:'Claude does one step',intro:'One job per run, for at most 50 minutes. This is where most of your Claude usage goes.',file:'.github/workflows/build.yml',
  nodes:{
  prep:[0,0,'process','Get ready','newest main, install','script','Fetches the project and installs what it needs. Work that already has a branch gets the newest main merged in first, so Claude only sorts out what really clashes. Different items in the backlog never do. If something the item depends on shipped after its plan was written, the builder is told to check the plan first.','scripts/prepare.sh'],

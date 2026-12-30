@@ -27,6 +27,7 @@ file each, and the first one finished that way ([#160](https://github.com/kirkto
 
 - Ticking **Start** on a playtest, its Q&A, and building pausing until it's closed
 - Waiting at 70% usage
+- Skipping a turn when usage can't be read, and telling the owner the second time
 - Stopping to ask for help after repeated failures
 - The feedback form
 - Saving a chat's backlog change with a script, the check on its branch name, the search for

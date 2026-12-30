@@ -134,6 +134,9 @@ that does becomes `v2`, and projects on `v1` keep running as they are.
 - Automatic runs skip their turn at `max_usage` in [policy.json](../policy.json), and
   stop while a project is `paused`. Runs you start by hand only stop when your Claude
   limit is reached. Each run's summary shows both percentages.
+- If your usage can't be read, automatic runs skip their turn too. The first time leaves an
+  issue, the second time in a row notifies you, and it closes itself once a reading works.
+  Runs you start by hand go ahead.
 - The check happens before the work starts, so one run can still go past the limit.
   Reviews aren't checked.
 - One item per run, one run at a time per project.
