@@ -16,6 +16,8 @@ runs" section below, which always wins there.
 
 Read the backlog row (or `docs/backlog/<ID>.md`, if the project has one file per item) and, if it links one, its plan in `docs/plans/`. Restate in two
 or three sentences what will be built and what's out of scope, then go ahead. If the
+plan is older than something it depends on, check it against what that became before you
+build, and correct it where the two don't fit. If the
 item depends on one that hasn't shipped, stop and say so instead of quietly building
 that too.
 

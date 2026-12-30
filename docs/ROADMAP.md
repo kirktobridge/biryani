@@ -1,6 +1,6 @@
 # Roadmap
 
-As of 2026-12-28. Update this when something is proven, decided or finished.
+As of 2026-12-29. Update this when something is proven, decided or finished.
 
 ## The goal
 
@@ -18,6 +18,11 @@ from it, an idea talked through in a chat and merged by itself
 ([Scheddy #107](https://github.com/kirktobridge/scheddy/pull/107)), and the shared timer: the home server fetching it from `v1` and starting Scheddy
 as often as `every` in `policy.json` says.
 
+Since 2026-12-29: landing only what was tested with the newest `main`
+([Scheddy #153](https://github.com/kirktobridge/scheddy/pull/153)), Claude fixing a check with its log
+in hand ([#159](https://github.com/kirktobridge/scheddy/pull/159)), Scheddy's 119 items converted to one
+file each, and the first one finished that way ([#160](https://github.com/kirktobridge/scheddy/pull/160)).
+
 ## Built, not seen for real
 
 - Ticking **Start** on a playtest, its Q&A, and building pausing until it's closed
@@ -32,8 +37,13 @@ as often as `every` in `policy.json` says.
 - Merging the backlog item by item. Replaying
   [Scheddy #129](https://github.com/kirktobridge/scheddy/pull/129), a conflict that took a Claude
   run to fix, gives the right rows. No real run has used it yet
-- Landing only what was tested together with the newest `main`, and checking again when it moved.
-  Tested with a real git repo that stands in for GitHub, four changes at a time
+- Checking again when `main` moved before a merge. Tested with a real git repo that stands in for
+  GitHub, four changes at a time
+- With one file per item: a new item getting its number when it lands, and what happens when two
+  changes meet
+- Comparing new items with what landed since the review, a chat's hold counting before it's merged,
+  and telling the builder that a plan is older than what it depends on. Only the scripts around it
+  are tested, not how well Claude recognizes the same idea
 - Chats looking for earlier answers, for open work that an idea would undo, and for what the loop
   isn't allowed to do
 - Checking the screens with a script of Biryani's, several at a time and with a fixed date. Tried with
@@ -54,15 +64,14 @@ Release looks for.
 
 **A backlog that can't collide**, OK'd by the owner on 2026-12-29, in steps that each ship alone:
 
-1. Safe landing, with today's table. Built, see above.
+1. Safe landing, with today's table. Done.
 2. One file per item, with numbers given out when a change lands, dependencies a script checks,
-   and the owner's own order first. `docs/BACKLOG.md` stays, written by a script. Built, off until
-   a project turns it on. Converting a copy of Scheddy's real backlog and back loses nothing.
-3. Convert Scheddy with one setting: the next run without open work does it, and changes nothing
-   unless every item came through. Right after 1 and 2 worked for real.
+   and the owner's own order first. `docs/BACKLOG.md` stays, written by a script. Done, off until
+   a project turns it on.
+3. Convert Scheddy with one setting. Done.
 4. Compare new ideas by meaning with everything on the newest `main`, faster holds, and a notice
-   to the builder when a plan is older than something it depends on.
-5. Remove the code for merging tables.
+   to the builder when a plan is older than something it depends on. Built, see above.
+5. Remove the code for merging tables, once a few more items have landed the new way.
 
 His choices: a chat refuses to drop what another item needs, and with nobody there the other item
 gets a question. His order comes first, then bugs, then what unblocks the most, then small before

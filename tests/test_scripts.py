@@ -961,25 +961,89 @@ branch('done without its UAT',{F('B-20'):item('B-20','done',feedback='ask')},lam
 branch('done with its UAT',{F('B-20'):item('B-20','done',feedback='ask'),'docs/uat/B-20.md':head_+ok_case%1},lambda a,b:a.returncode==0 and b.returncode==0)
 
 # The whole way: a chat saves, merge.sh lands.
-def whole(name,main,mine,want):
+def whole(name,main,mine,want,chats=(),code=None,**env):
+    """chats: other open pull requests, as (number, what differs in it from the pull request's own fields)"""
     d=filed({**base_,'B-20':item('B-20')},plans=P_); add=lambda c:[put_(d,{p:x}) for p,x in c.items()]
     sh(f"git init -q -b main; {IDENT} git add -A; git commit -qm base; git clone -q --bare . r.git; git -C r.git config uploadpack.allowAnySHA1InWant true; git remote add origin $PWD/r.git; git switch -qc auto/run-1",d)
     add(mine); sh('git add docs; git commit -qm mine; git push -q origin HEAD; git switch -q main',d)
-    add(main); sh("git add docs; git commit -qm theirs --allow-empty; git push -q origin main; git switch -q --detach; git merge -q --no-ff -m pull auto/run-1; git push -q origin HEAD:refs/pull/5/merge",d); q=git_in(str(d)); head=q('git rev-parse auto/run-1')
-    res.append(run("echo '{\"checks\":[\"true\"]}' > settings.json\n"+M,'whole: '+name,[('pulls/5/files',[{'filename':'docs/BACKLOG.md'}]),('pulls/5',{'title':'t','merged':True,'state':'open','draft':False,'head':{'sha':head}})],{**E,'SHA':head,'GITHUB_SHA':q('git rev-parse refs/pull/5/merge'),'PROJECT_URL':str(d/'r.git'),'GH_TOKEN':'t'},want=lambda r,o,l,t:want(r,o,l,q)))
+    add(main); sh("git add docs; git commit -qm theirs --allow-empty; git push -q origin main; git switch -q --detach; git merge -q --no-ff -m pull auto/run-1; git push -q origin HEAD:refs/pull/5/merge",d); q=git_in(str(d)); head=q('git rev-parse auto/run-1'); others=[]
+    for n,(files_,more) in enumerate(chats,7):
+        sh('git switch -q --detach main~1',d); add(files_); sh(f'git add docs; git commit -qm chat; git push -q origin HEAD:refs/heads/auto/idea-{n}',d)
+        others.append({'number':n,'draft':False,'head':{'ref':f'auto/idea-{n}','sha':q(f'git rev-parse auto/idea-{n}'),'repo':{'full_name':'o/r'}},'base':{'repo':{'full_name':'o/r'}},**more})
+    if env.get('SEEN'): env['SEEN']=q('git rev-parse '+env['SEEN'])
+    res.append(run("echo '{\"checks\":[\"true\"]}' > settings.json\n"+(code or M),'whole: '+name,[('pulls?state=open',others),('pulls/5/files',[{'filename':'docs/BACKLOG.md'}]),('pulls/5',{'title':'t','merged':True,'state':'open','draft':False,'head':{'sha':head}})],{**E,'SHA':head,'GITHUB_SHA':q('git rev-parse refs/pull/5/merge'),'PROJECT_URL':str(d/'r.git'),'GH_TOKEN':'t',**env},want=lambda r,o,l,t:want(r,o,l,q)))
 swap=lambda i,a,b:{F(i):base_[i].replace(a,b)}
 whole('a new item lands, and the pull request says its number',swap('B-80','size: S','size: S\nneeds_you: Q?'),{F('new-a'):item('new-a',title='Rows')},lambda r,o,l,q:'sha='+q('git rev-parse main') in o and 'In the backlog now:' in l and '- B-81: Rows' in l and '| B-81 | Rows |' in q('git show main:docs/BACKLOG.md'))
 whole('on hold: it is yours, and can be tried again',{F('B-79'):base_['B-79'].replace('\n---\n','\nneeds_you: On hold\n---\n')},swap('B-79','status: open','status: done'),lambda r,o,l,q:r.returncode==0 and o==[] and 'labels[]=needs-you' in l and 'On hold' in l and 'biryani:recheck' in l)
 whole('its plan changed: back to Claude, with the reason',{'docs/plans/t.md':'other\n'},swap('B-79','status: open','status: done'),lambda r,o,l,q:r.returncode==0 and o==[] and 'the plan of B-79, was changed' in l and 'biryani:send-back' in l)
-def chat(name,do,want):
+def chat(name,do,want,then='',**k):
     d=filed({'B-17':item('B-17'),'B-18':item('B-18')}); seed=''.join(f"mkdir -p $(dirname {p.relative_to(d)}); cat > {p.relative_to(d)} <<'X9'\n{p.read_text()}X9\n" for p in d.rglob('*.md'))
-    idea('chat: '+name,'git fetch -q origin; git reset -q --hard origin/main\n'+do,want,later=seed)
+    idea('chat: '+name,'git fetch -q origin; git reset -q --hard origin/main\n'+do,want,later=seed,**k)
 W="printf -- '---\\nid: new-rows\\ntitle: Rows\\nstatus: open\\nsize: S\\n%b---\\n' "
 chat('a new item, without a number',W+"'' > docs/backlog/new-rows.md",lambda r,l,q:r.returncode==0 and 'SAVED: ' in r.stdout and 'get their number' in r.stdout and 'id: new-rows' in q('git show HEAD:docs/backlog/new-rows.md'))
 chat('depends on nothing that exists',W+"'depends_on: B-55\\n' > docs/backlog/new-rows.md",refused("B-55, which doesn't exist"))
 chat('the table by hand',"echo x >> docs/BACKLOG.md",refused('written by a script'))
 chat('drops what another needs',"sed -i 's/^status: open/status: dropped/; s/^size/reason: no\\nsize/' docs/backlog/B-17.md; sed -i 's/^size/depends_on: B-17\\nsize/' docs/backlog/B-18.md",refused('Ask the user'))
 idea('chat: started before the project was converted',ROW,refused('one file per item'),later="mkdir -p docs/backlog; printf -- '---\\nid: B-17\\ntitle: Trips\\nstatus: open\\nsize: S\\n---\\n' > docs/backlog/B-17.md; echo '- B-17' > docs/backlog/ORDER.md; ")
+
+# A hold counts as soon as its pull request is open (Scheddy B-79).
+DONE79=swap('B-79','status: open','status: done'); HOLD={F('B-79'):base_['B-79'].replace('\n---\n','\nneeds_you: On hold: may be replaced\n---\n')}
+waits=lambda r,o,l,q:r.returncode==0 and o==[] and 'labels[]=needs-you' in l and '#7' in l and 'biryani:recheck' in l and q('git log -1 --format=%s main')=='theirs'
+in_=lambda r,o,l,q:r.returncode==0 and 'sha='+q('git rev-parse main') in o and 'needs-you' not in l
+whole('a chat is putting it on hold right now',{},DONE79,waits,[(HOLD,{})])
+whole('a chat is dropping it right now',{},DONE79,waits,[({F('B-79'):base_['B-79'].replace('status: open','status: dropped').replace('\n---\n','\nreason: replaced\n---\n')},{})])
+whole('a hold you keep as a draft does not count yet',{},DONE79,in_,[(HOLD,{'draft':True})])
+whole('a hold from a fork does not count',{},DONE79,in_,[(HOLD,{'head':{'ref':'auto/idea-7','sha':'0'*40,'repo':{'full_name':'evil/r'}}})])
+whole('a hold on another item does not matter',{},DONE79,in_,[({F('B-80'):base_['B-80'].replace('\n---\n','\nneeds_you: On hold\n---\n')},{})])
+# The same idea twice, in other words.
+NEW_={F('new-a'):item('new-a',title='Shade the row under the mouse',depends_on='B-80')}; CAME={F('B-81'):item('B-81',title='Highlight the hovered row')}
+first=lambda r,o,l,q:r.returncode==0 and o==[] and 'biryani:recheck' in l and 'first compares them' in l and q('git log -1 --format=%s main')=='theirs'
+whole('another item landed since the review: compare first',CAME,NEW_,first)
+whole('the review saw that item: lands',CAME,NEW_,in_,SEEN='main')
+whole('a review that saw nothing newer',CAME,NEW_,first,SEEN='main~1')
+whole('the item was finished since, nothing new: lands',DONE79,NEW_,in_)
+whole('it adds nothing itself: lands',CAME,DONE79,in_)
+CI_=lambda answer,more='':'git clone -q $PROJECT_URL work; cd work\n('+script('compare-ideas')+")\ncat .feedback/compare.md 2> /dev/null || true; git status --porcelain; export SEEN=$(sed -n 's/^seen=//p' $GITHUB_OUTPUT) RESULT='"+answer+"'\n"+more+RC
+SAME_=lambda *x:json.dumps({'same':[{'new':a,'same_as':b} for a,b in x]})
+def held_(q,*words): x=q('git show main:docs/backlog/B-82.md'); return all(w in x for w in words) and 'status: open' in x and '| B-82 | Shade' in q('git show main:docs/BACKLOG.md')
+whole('compared, not the same: lands',CAME,NEW_,lambda r,o,l,q:in_(r,o,l,q) and '## new-a: Shade' in r.stdout and '## B-81: Highlight the hovered row (open)' in r.stdout and '?? ' not in r.stdout and 'needs_you' not in q('git show main:docs/backlog/B-82.md') and 'carry_on=yes' in o,code=CI_(SAME_()))
+whole('compared, the same: lands on hold with a question',CAME,NEW_,lambda r,o,l,q:in_(r,o,l,q) and held_(q,'needs_you: This looks the same as B-81 (Highlight the hovered row), which was added in the meantime. What now? Options: Drop this one; Build both') and 'needs_you' not in q('git show main:docs/backlog/B-81.md'),code=CI_(SAME_(('new-a','B-81'))))
+whole('the same as something finished',{F('B-81'):item('B-81','done',title='Hover',finished=D1)},NEW_,lambda r,o,l,q:in_(r,o,l,q) and held_(q,'which was finished in','Options: Drop this one; Build it anyway'),code=CI_(SAME_(('new-a','B-81'))))
+whole('the same, and it already asks something',CAME,{F('new-a'):item('new-a',title='Shade the row',needs_you='Which? Options: a; b')},lambda r,o,l,q:in_(r,o,l,q) and held_(q,'If it is, say so. Which? Options: a; b'),code=CI_(SAME_(('new-a','B-81'))))
+whole('an answer that makes no sense changes nothing',CAME,NEW_,lambda r,o,l,q:in_(r,o,l,q) and 'needs_you' not in q('git show main:docs/backlog/B-82.md')+q('git show main:docs/backlog/B-80.md'),code=CI_(SAME_(('new-a','B-99'),('B-80','B-81'),('new-a','new-a'),('new-z','B-81'))))
+for n,a in(('no answer',''),('half an answer','{}'),('nonsense','{"same":"x"}')): whole('compared, but '+n+': a failed run, and nothing lands',CAME,NEW_,lambda r,o,l,q:r.returncode==1 and "didn't finish comparing" in r.stdout and q('git log -1 --format=%s main')=='theirs',code=CI_(a))
+whole('another item lands while Claude compares: once more',CAME,NEW_,lambda r,o,l,q:r.returncode==0 and 'carry_on=yes' in o and 'More items landed' in r.stdout and q('git log -1 --format=%s main')=='third',
+      code=CI_(SAME_(),"(git clone -q $PROJECT_URL ../o; cd ../o; sed 's/B-81/B-90/; s/Highlight/Other/' docs/backlog/B-81.md > docs/backlog/B-90.md; git add -A; git -c user.name=a -c user.email=a@a commit -qm third; git push -q origin main) 2>/dev/null\n"))
+whole('nothing to compare: no Claude',{'docs/plans/z.md':'z\n'},NEW_,lambda r,o,l,q:in_(r,o,l,q) and 'Nothing to compare' in r.stdout and not any(x.startswith('seen=') for x in o),code=CI_(''))
+# The same between two chats: this one knows what the user wants, so it compares by itself.
+MEAN="(git clone -q https://github.com/o/r.git ../o2; cd ../o2; "+W+"'' | sed 's/new-rows/B-30/; s/Rows/Shaded rows/' > docs/backlog/B-30.md; git add -A; git -c user.name=a -c user.email=a@a commit -qm other; git push -q origin HEAD:main) 2>/dev/null; "
+chat('another chat saved something meanwhile: compares first',W+"'' > docs/backlog/new-rows.md; "+MEAN,lambda r,l,q:refused('--seen '+q('git ls-remote origin refs/heads/main')[:12])(r,l,q) and 'B-30: Shaded rows' in r.stderr)
+chat('compared: saves it',W+"'' > docs/backlog/new-rows.md; "+MEAN+'git fetch -q origin',lambda r,l,q:r.returncode==0 and 'SAVED: ' in r.stdout and 'draft=true' in l,args='--draft --seen $(git rev-parse --short=12 origin/main) calendar-rows ../m ../p')
+chat('compared with something that does not exist: does not count',W+"'' > docs/backlog/new-rows.md; "+MEAN,refused('--seen'),args='--seen 123456789abc calendar-rows ../m ../p')
+chat('an answer is not a new item, so it saves',"sed -i 's/^size/needs_you: Q?\\nsize/' docs/backlog/B-17.md; "+MEAN,lambda r,l,q:r.returncode==0 and 'SAVED: ' in r.stdout)
+
+# A plan that is older than something it depends on.
+def older(name,steps,want,item_='',items=None):
+    """steps: what lands one after another, a minute apart"""
+    d=filed(items or {'B-79':item('B-79',plan='[Plan](plans/t.md)',title='Menu'),'B-80':item('B-80',plan='[Plan](plans/u.md)',depends_on='B-79')},['B-80'],['plans/t.md','plans/u.md']); sh(f'git init -q -b main; {IDENT} git add -A; git commit -qm base',d)
+    for n,c in enumerate(steps,1):
+        sh('git switch -qc x',d); put_(d,c); t=subprocess.run([BK,'table'],cwd=d,text=True,capture_output=True).stdout; (d/'docs/BACKLOG.md').write_text(t)
+        when=str(int(time.time())+60*n)+' +0000'; sh(f"export GIT_COMMITTER_DATE='{when}'; git add -A; git commit -qm c{n}; git switch -q main; git merge -q --no-ff -m land{n} x; git branch -qD x",d)
+    r=subprocess.run([BK,'reread',*item_.split()],cwd=d,text=True,capture_output=True); tell('reread: '+name,r.returncode==0 and want(r.stdout.strip()),r.stdout+r.stderr)
+SHIP={F('B-79'):item('B-79','done',plan='[Plan](plans/t.md)',title='Menu',finished='2026-12-30')}; UP={'docs/plans/u.md':'new\n'}
+older('what it needs shipped after its plan',[SHIP],lambda x:x.startswith('docs/plans/u.md, which B-80') and '- B-79: Menu (see `git show' in x)
+older('the plan was changed after that',[SHIP,UP],lambda x:x=='')
+older('the plan was changed before that',[UP,SHIP],lambda x:'B-79' in x)
+older('the plan was changed together with it',[{**UP,**SHIP}],lambda x:x=='')
+older('an item you picked yourself',[SHIP],lambda x:'which B-80' in x,'B-80')
+older('an item that does not exist',[SHIP],lambda x:x=='','B-99')
+older('nothing shipped',[],lambda x:x=='')
+older('it needs nothing',[SHIP],lambda x:x=='',items={'B-79':item('B-79'),'B-80':item('B-80')})
+older('finished before the table was converted',[],lambda x:x=='',items={'B-79':item('B-79','done',finished=D1),'B-80':item('B-80',plan='[Plan](plans/u.md)',depends_on='B-79')})
+older('without a plan, the item itself counts',[SHIP],lambda x:x.startswith('docs/backlog/B-80.md'),items={'B-79':item('B-79'),'B-80':item('B-80',depends_on='B-79')})
+RR=''.join(f"mkdir -p $(dirname {a}); printf '%s' '{b}' > {a}; " for a,b in {F('B-79'):item('B-79'),F('B-80'):item('B-80',depends_on='B-79'),'docs/backlog/ORDER.md':'- B-80\n'}.items())
+prep('prepare: tells the builder to reread',{'MODE':'new','BRANCH':'auto/run-1'},RR+"git add docs; git commit -qm a; sed -i 's/status: open/status: done/' docs/backlog/B-79.md; GIT_COMMITTER_DATE='2099-01-01 00:00' git commit -qam b; echo '{}' > settings.json\n",lambda r,o,l,t:r.returncode==0 and any(x.startswith('reread<<') for x in o) and '- B-79: B-79 title' in open(t+'/out').read() and any(x.startswith('wrap_up=') for x in o))
+prep('prepare: nothing to reread',{'MODE':'new','BRANCH':'auto/run-1'},RR+"git add docs; git commit -qm a; echo '{}' > settings.json\n",lambda r,o,l,t:r.returncode==0 and 'reread' not in ' '.join(o))
 
 # Random edits by three at a time, landing one after another: new items, answers, finished and
 # dropped ones, dependencies and orders. Whatever lands, these must hold on every main.

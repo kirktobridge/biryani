@@ -58,8 +58,10 @@ If the user is here and the idea is big or vague, use the interview skill
 (`../interview/SKILL.md`) instead.
 
 1. **Split it up.** One item per thing that can ship by itself.
-2. **Check for overlap** with open and done items. Extend an open item rather
-   than adding a near-duplicate. Something broken in a done item is a new item.
+2. **Check for overlap** with open and done items, by meaning and not by keyword. Extend an
+   open item rather than adding a near-duplicate. Something broken in a done item is a new
+   item. If it may be the same as another one and the user isn't here, don't merge or drop
+   either: add it, and ask under **Needs you**, naming the other item.
 3. **Write the title as the outcome** for the user, in about ten words, clear
    enough to build from without the original conversation. Next free `B-nn` ID;
    IDs are never reused.

@@ -11,13 +11,20 @@ docs/BACKLOG.md in projects that have "backlog": "files" in .github/biryani.json
   backlog.py land TREE MAIN MINE     finishes a combination of two commits: gives out numbers,
                                      fills in dates, writes the table. Prints the new tree
   backlog.py tidy|convert|back REV   the same for main by itself, and from and to one table
+  backlog.py news SEEN MAIN MINE     the new items in MINE, next to what landed on main since SEEN.
+                                     Nothing if there is nothing to compare
+  backlog.py held MAIN MINE OTHER    exits with 4 if MINE finishes an item that OTHER, which has
+                                     not landed yet, puts on hold or drops
+  backlog.py reread [ID]             what the item to build next needs that was finished after its
+                                     plan was written. Run it in a checkout of main
 
 land, tidy, convert and back exit with 2 and a reason if it can't be right, and with 4 if an
 item was put on hold while it was being built. CHAT=yes: refuse what would need a question.
-NUMBERS: a file for the numbers that were given out. A new item is docs/backlog/new-SOME-WORDS.md.
+NUMBERS: a file for the numbers that were given out. SAME: a file with the new items that mean
+the same as another one, as [{"new": "new-rows", "same_as": "B-12"}]. They land on hold. A new item is docs/backlog/new-SOME-WORDS.md.
 It's called that everywhere until it lands, and only then becomes B-something.
 """
-import datetime, os, re, subprocess, sys, tempfile
+import datetime, json, os, re, subprocess, sys, tempfile
 
 DIR, ORDER, TABLE = 'docs/backlog/', 'docs/backlog/ORDER.md', 'docs/BACKLOG.md'
 ID = r'(?:B-\d{2,}|new-[a-z0-9]+(?:-[a-z0-9]+)*)'
@@ -366,15 +373,106 @@ def together(tree, main, mine):
             raise Wrong(f'{plan}, the plan of {i}, was changed on main while this was built. Read it as it is on main now, and make this change fit it.')
 
 
-def land(tree, main, mine, today, chat=False):
+def news(seen, main, mine):
+    """What nobody has compared yet: the new items of a change, next to the ones that landed
+    on main since SEEN. Comparing them by meaning takes Claude, so this only collects."""
+    base = git('merge-base', main, mine).decode().split()[0]
+    (before, _), (known, _), (now, there), (ours, mine_there) = (from_git(r, 'docs/backlog', 'docs/plans') for r in (base, seen, main, mine))
+    if not on_files(there) or not on_files(mine_there):
+        return ''
+    was, known, new, log = (Backlog(f, set()) for f in (before, known, ours, now))
+    added = [i for i in new.open() if i not in was.items and i not in log.items]
+    landed = [i for i in log.items if log.items[i].get('title') != known.items.get(i, {}).get('title')]
+    if not added or not landed:
+        return ''
+
+    def tell(side, files, ids):
+        for i in ids:
+            h = side.items[i]
+            text = files[f'{DIR}{i}.md'].split('\n---', 1)[-1].strip()
+            link = re.search(r'\((plans/[^)#]+)', h.get('plan', ''))
+            plan = files.get(f'docs/{link[1]}', '') if link else ''
+            yield f'## {i}: {h.get("title")} ({h.get("status")})\n\n' + ''.join(f'{t[:1500]}\n\n' for t in (text, plan) if t)
+    return ('# New in this change\n\n' + ''.join(tell(new, ours, added))
+            + '# Landed on main in the meantime\n\n' + ''.join(tell(log, now, landed)))
+
+
+def held(main, mine, other):
+    """A hold counts from the moment its pull request is open, not only once it has landed."""
+    base = git('merge-base', main, mine).decode().split()[0]
+    was, now, ours, theirs = (Backlog(*from_git(r, 'docs/backlog')) for r in (base, main, mine, other))
+    for i in ours.items:
+        if ours.status(i) == 'open' or was.status(i) != 'open' or i not in theirs.items:
+            continue
+        why = theirs.items[i].get('needs_you')
+        if why and why != now.items.get(i, {}).get('needs_you') and why != was.items[i].get('needs_you'):
+            raise Held(f'a chat is putting {i} on hold: "{why}"')
+        if theirs.status(i) == 'dropped' and now.status(i) != 'dropped' and ours.status(i) != 'dropped':
+            raise Held(f'a chat is dropping {i}: "{theirs.items[i].get("reason", "")}"')
+
+
+def reread(item=None):
+    """A plan describes the app as it was. If something the item needs shipped after the plan
+    was last changed, the builder has to check the plan against that first."""
+    files, there = from_folder()
+    if not on_files(there):
+        return ''
+    log = Backlog(files, there)
+    item = item or next((r[0] for r in log.rows()['open'] if not r[5]), None)
+    if item not in log.items:
+        return ''
+
+    def last(path, *more):
+        """When it last changed on main: (commit, seconds, day)"""
+        found = git('log', '--first-parent', '-m', '-1', '--format=%H %ct %cs', *more, '--', path).decode().split()
+        return (found[0], int(found[1]), found[2]) if found else None
+    link = re.search(r'\((plans/[^)#]+)', log.items[item].get('plan', ''))
+    text = f'docs/{link[1]}' if link else f'{DIR}{item}.md'
+    written = last(text)
+    later = []
+    for d in log.needs(item):
+        path = f'{DIR}{d}.md'
+        ended = log.status(d) == 'done' and written and last(path, '-Sstatus: done')
+        if not ended:
+            continue
+        # The commit that converted the table wrote every file, so for those only the day is known.
+        before = subprocess.run(['git', 'cat-file', '-e', f'{ended[0]}^:{path}'], capture_output=True).returncode == 0
+        if ended[1] > written[1] if before else log.items[d].get('finished', '') > written[2]:
+            later.append(f'- {d}: {log.items[d].get("title")}' + (f' (see `git show --stat {ended[0][:12]}`)' if before else ''))
+    if not later:
+        return ''
+    return (f'{text}, which {item} is built from, was last changed before this was finished, and {item} depends on it:\n'
+            + '\n'.join(later))
+
+
+def on_hold(files, same):
+    """New items that look like another one wait for the owner. Nothing is merged or dropped."""
+    log = Backlog(files, set())
+    for pair in same:
+        i, other = pair.get('new'), pair.get('same_as')
+        # It's Claude's answer, so only what fits counts.
+        if i == other or not str(i).startswith('new-') or log.status(i) != 'open' or other not in log.items:
+            continue
+        path, h = f'{DIR}{i}.md', log.items[other]
+        what = f'This looks the same as {other} ({h.get("title")}), which was {dict(open="added", done="finished").get(h.get("status"), "dropped")} in the meantime.'
+        asked = log.items[i].get('needs_you')
+        options = f'Drop this one; Build both; Add what is new here to {other}' if h.get('status') == 'open' else 'Drop this one; Build it anyway'
+        files[path] = put(files[path], needs_you=f'{what} If it is, say so. {asked}' if asked else f'{what} What now? Options: {options}')
+        log.items[i]['needs_you'] = what
+
+
+def land(tree, main, mine, today, chat=False, same=()):
     files, there = from_git(tree, 'docs')
     if not on_files(there):
         return tree, []
     together(tree, main, mine)
     old, paths = from_git(main, 'docs')
     files = {p: t for p, t in files.items() if p.startswith((DIR, 'docs/plans/')) or p == TABLE}
-    changes, notes = finish(files, there, today, [p for p in files if p.startswith('docs/plans/') and old.get(p) != files[p]],
+    asked = dict(files)
+    on_hold(asked, same)
+    changes, notes = finish(asked, there, today, [p for p in files if p.startswith('docs/plans/') and old.get(p) != files[p]],
                             Backlog(old, paths), chat)
+    changes = {**{p: t for p, t in asked.items() if files[p] != t}, **changes}
     return write_tree(tree, changes) if changes else tree, notes
 
 
@@ -453,10 +551,19 @@ def main(args):
         files, there = from_git(rest[0], 'docs/backlog', TABLE) if rest else from_folder()
         sys.stdout.write(Backlog(files, there).table() if on_files(there) else files.get(TABLE, ''))
         return 0
-    if what in ('land', 'tidy', 'convert', 'back'):
+    if what == 'news':
+        sys.stdout.write(news(*rest))
+        return 0
+    if what == 'reread':
+        print(reread(*rest))
+        return 0
+    if what in ('held', 'land', 'tidy', 'convert', 'back'):
         try:
-            if what == 'land':
-                tree, notes = land(*rest, today, bool(os.environ.get('CHAT')))
+            if what == 'held':
+                held(*rest)
+            elif what == 'land':
+                same = json.load(open(os.environ['SAME'])) if os.environ.get('SAME') else []
+                tree, notes = land(*rest, today, bool(os.environ.get('CHAT')), same)
                 if os.environ.get('NUMBERS'):
                     open(os.environ['NUMBERS'], 'w').write('\n'.join(notes))
                 print(tree)

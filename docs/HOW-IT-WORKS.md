@@ -16,6 +16,7 @@ using Claude, it checks how much of your plan is left:
 | Claude's pull request failed, or conflicts with `main` | A script merges `main` into it, the backlog item by item, then Claude fixes what's left | Yes |
 | Claude's review was cut off | Restarts the review | Yes |
 | Claude's pull request passed, but `main` changed before it could be merged | A script runs the project's checks again on both together, then merges it | No |
+| The same, and other items landed in the backlog since the review | Claude first compares those with the new ones in it | One short question |
 | A playtest is under way | Stops, so the app holds still | No |
 | You ticked Start in the playtest issue | Sorts waiting feedback, then prepares the Q&A | Yes |
 | An item an earlier run didn't finish | Carries on with it | Yes |
@@ -186,10 +187,13 @@ them, in the format it always had. That is why everything that reads the page ke
 | **The order** | `docs/backlog/ORDER.md` is yours: it goes first, from top to bottom. After that come fixes, then what the most others wait for, then small before large. What an item needs always goes before it |
 | **Dependencies** | Written down under `depends_on`. An item can't be built before what it needs, and items can't wait for each other in a circle |
 | **Dropping something that another item needs** | A chat refuses and asks you. If nobody is there, the other item waits with a question for you |
-| **An item or its plan changes while it's being built** | It isn't merged as it was. It goes back to Claude, or to you if it was put on hold |
+| **An item or its plan changes while it's being built** | It isn't merged as it was. It goes back to Claude, or to you if it was put on hold. A chat's hold counts as soon as its pull request is open |
+| **The same idea twice, in other words** | A chat and the reviewer compare new items with every title. If others land after that, Claude compares those too, just before the merge. With nobody there, the new item is saved on hold with a question for you, never merged or dropped |
+| **Something shipped that a plan was written before** | If the item depends on it, the builder is told to check the plan against it first ([backlog.py](../scripts/backlog.py) `reread`) |
 | **Someone merges by hand** | The next run tidies up. If the backlog doesn't add up, runs fail and say why, and after two you get an issue |
 
-What no script can see: a dependency that nobody wrote down, and the same idea in other words.
+What can still slip through: a dependency that nobody wrote down, and a lookalike that Claude
+doesn't recognize.
 
 **To go back to an older version of Biryani**, take the setting out first and wait for one run, so
 that the page is a plain table again. Then press Release.

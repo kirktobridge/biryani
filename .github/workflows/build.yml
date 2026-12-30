@@ -193,6 +193,35 @@ jobs:
           SHA: ${{ steps.pick.outputs.sha }}
         run: $BIRYANI/scripts/failed-log.sh
 
+      # Items landed that the reviewer of this one couldn't see. Is one the same idea?
+      - name: Look for new items to compare
+        id: compare
+        if: steps.go.outputs.mode == 'recheck'
+        env:
+          SHA: ${{ steps.pick.outputs.sha }}
+        run: $BIRYANI/scripts/compare-ideas.sh
+      - name: Compare them by meaning
+        id: same
+        if: steps.compare.outputs.seen != ''
+        continue-on-error: true # recheck.sh stops without an answer
+        timeout-minutes: 5
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ github.token }}
+          allowed_bots: github-actions # back-to-back runs
+          prompt: |
+            Read .feedback/compare.md, and nothing else. It lists new backlog items, and items
+            that landed while those were being reviewed. For each new item: would building it
+            give the user the same thing as one that landed, in other words? Then they are the
+            same. Being about the same part of the app is not enough, and neither is one
+            building on the other. What you list is put on hold and the user is asked, so only
+            list what you would ask them about. Usually that is none.
+          claude_args: |
+            --model opus
+            --max-turns 6
+            --allowedTools "Read"
+            --json-schema '{"type":"object","properties":{"same":{"type":"array","items":{"type":"object","properties":{"new":{"type":"string","description":"ID of the new item, such as new-calendar-rows"},"same_as":{"type":"string","description":"ID of the item that landed, such as B-12"}},"required":["new","same_as"]}}},"required":["same"]}'
       # It passed, but main moved before it could be merged. No Claude.
       - name: Check a pull request again together with the newest main, and merge it
         id: recheck
@@ -203,6 +232,8 @@ jobs:
           PR: ${{ steps.pick.outputs.pr }}
           SHA: ${{ steps.pick.outputs.sha }}
           BRANCH: ${{ steps.pick.outputs.branch }}
+          SEEN: ${{ steps.compare.outputs.seen }}
+          RESULT: ${{ steps.same.outputs.structured_output }}
         run: $BIRYANI/scripts/recheck.sh
       # What review.yml does after a merge.
       - name: Update the live site
@@ -241,6 +272,8 @@ jobs:
             ${{ steps.go.outputs.mode == 'resume'
               && 'An earlier run started an item on this branch and was cut short. Finish that one; do not start over. Read `git log origin/main..HEAD` for what is done and what is next, and `git diff origin/main` for the work itself. The newest main is already merged in, so git merge and git fetch are not needed. If `git status` shows files that clash with main, first keep what both sides meant, then `git add` them and run `git commit --no-edit`. Also clear up any conflict markers an earlier run left.'
               || format('Item: {0}', inputs.item || 'the top open row with nothing under "Needs you"') }}
+
+            ${{ steps.ready.outputs.reread }}
 
             You are already on the branch to use: ${{ steps.pick.outputs.branch }}
             Stop by ${{ steps.ready.outputs.wrap_up }} UTC (check with `date -u`). If the item
