@@ -160,8 +160,19 @@ def usage(code,name,st,f,w,want,get=(),**env):
     res.append(run(pre+code,name,get,{'MODE':'new','MAX_USAGE':'70','RUN_URL':'u',**env},want=want))
 go=lambda r,o,l,t:o==['mode=new']; no=lambda r,o,l,t:r.returncode==0 and o==['mode=stop']
 usage(G,'16/14','allowed',16,14,go); usage(G,'69/69','allowed',69,69,go); usage(G,'70/1','allowed',70,1,no); usage(G,'1/85','allowed_warning',1,85,no)
-usage(G,'rejected','rejected',100,5,no); usage(G,'unknown','unknown','','',go); usage(G,'warning no pct','allowed_warning','','',no)
+usage(G,'rejected','rejected',100,5,no); usage(G,'warning no pct','allowed_warning','','',no)
 usage(G,'manual 90','allowed',90,5,go,GITHUB_EVENT_NAME='workflow_dispatch',BY_HAND='true'); usage(G,'manual rejected','rejected',100,5,no,GITHUB_EVENT_NAME='workflow_dispatch',BY_HAND='true')
+# No reading: automatic runs skip, and the owner hears about it the second time.
+NR=lambda *a:[('labels=no-usage-reading',list(a))]
+usage(G,'no reading: skips, leaves an issue',"unknown",'','',lambda r,o,l,t:no(r,o,l,t) and 'title=Claude usage could not be read' in l and 'assignees[]' not in l and '@o' not in l,NR())
+usage(G,'no reading twice: skips and tells the owner','unknown','','',lambda r,o,l,t:no(r,o,l,t) and 'issues/6/comments' in l and '@o, it failed again' in l and 'assignees[]=o' in l and 'title=' not in l,NR({'number':6,'assignees':[]}))
+usage(G,'no reading, already told: skips quietly','unknown','','',lambda r,o,l,t:no(r,o,l,t) and l.count('\n')==1,NR({'number':6,'assignees':[{'login':'o'}]}))
+usage(G,'a reading again: closes the issue','allowed',5,5,lambda r,o,l,t:go(r,o,l,t) and 'PATCH repos/o/r/issues/6 -f state=closed' in l,NR({'number':6,'assignees':[]}))
+usage(G,'allowed, but no percentages: skips','allowed','','',no,NR())
+usage(G,'no reading, by hand: goes ahead','unknown','','',lambda r,o,l,t:go(r,o,l,t) and '::warning::' in r.stdout and l=='',BY_HAND='true')
+usage(G,'no reading: a cut-off review waits too','unknown','','',lambda r,o,l,t:no(r,o,l,t) and 'rerun' not in l,NR(),MODE='review',REVIEW_RUN='42')
+usage(G,'no reading, and GitHub refuses: still skips cleanly','unknown','','',no)
+usage(G,'a warning is a reading: closes the issue','allowed_warning','','',lambda r,o,l,t:no(r,o,l,t) and 'state=closed' in l,NR({'number':6,'assignees':[]}))
 D={'GITHUB_EVENT_NAME':'workflow_dispatch','BY_HAND':'false'}
 usage(G,'server 90','allowed',90,5,no,**D); usage(G,'server 20','allowed',20,5,go,**D); usage(G,'server week 70','allowed',5,70,no,**D)
 pick('server stops after failures',noclaude,stuck=[{'number':4}],env=D)
