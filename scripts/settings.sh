@@ -32,6 +32,8 @@ fi
   tools='Skill,Edit,Write,Bash(date:*),Bash(git add:*),Bash(git commit:*),Bash(git push -u origin HEAD),Bash(git push origin HEAD)'
   tools+=',Bash(gh pr create:*),Bash(gh pr view:*),Bash(gh pr comment:*),Bash(gh issue comment:*)'
   tools+=",Bash($here/save-triage.sh),Bash($here/check-uat.sh)"
+  # Biryani's own script, so every project with a list of screens has it. See the loop:ship skill.
+  tools+=$(jq -r 'if .screens then ",Bash(node .github/biryani/screens.cjs --compare)" else "" end' "$file")
   tools+=$(jq -r '(.commands // []) | map(",Bash(\(.))") | join("")' "$file")
   never='Bash(gh pr merge:*),Bash(git push --force:*),Bash(git push -f:*),Bash(git push origin main:*),Bash(git push origin HEAD:main)'
   printf 'claude_args<<BIRYANI_END\n--model opus\n--max-turns 250\n--allowedTools "%s"\n--disallowedTools "%s"\nBIRYANI_END\n' "$tools" "$never"

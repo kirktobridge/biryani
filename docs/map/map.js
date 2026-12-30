@@ -129,10 +129,10 @@ build:{up:'loop',title:'Claude does one step',intro:'One job per run, for at mos
  nodes:{
  prep:[0,0,'process','Get ready','newest main, install','script','Fetches the project and installs what it needs. Work that already has a branch gets the newest main merged in first, so Claude only sorts out what really clashes. Different items in the backlog never do. If something the item depends on shipped after its plan was written, the builder is told to check the plan first.','scripts/prepare.sh'],
  job:[0,2,'if','Which job?','','script','Already decided by "What needs doing?".',D],
- bu:[1,0,'process','Build an item','up to 50 minutes','claude','Plans, builds, tests, writes the UAT if you asked for one, and updates the backlog. It saves as it goes.',SK+'ship/SKILL.md'],
+ bu:[1,0,'process','Build an item','up to 50 minutes','claude','Plans, builds, tests, writes the UAT if you asked for one, and updates the backlog. It saves as it goes. If the change shows on screen, it first has a script compare every screen with the version before, and fixes what looks off, so that the reviewer has less to send back.',SK+'ship/SKILL.md'],
  fin:[1,1,'process','Finish an item','','claude','Reads what the earlier run left and carries on.',SK+'ship/SKILL.md'],
  fix:[1,2,'process','Fix a pull request','','claude','Reads the review and the log of the failed check, which a script puts ready, and fixes each problem at its cause. It may never loosen a test to get past it.'],
- tri:[1,3,'process','Sort feedback','up to 30 minutes','claude','Turns your ticks and comments into backlog rows. A script saves them and replies on the issue. If nothing was really saved, whatever Claude says, the run counts as failed and your feedback is sorted again.',SK+'backlog/SKILL.md'],
+ tri:[1,3,'process','Sort feedback','up to 30 minutes','claude','Turns your ticks and comments into backlog rows. A script saves them and replies on the issue. If nothing was really saved, whatever Claude says, the run counts as failed and your feedback is sorted again. It also marks what a review should have caught before you did, and a script keeps the score.',SK+'backlog/SKILL.md'],
  qa:[1,4,'process','Prepare the Q&A','up to 15 minutes','claude','Checks the reviewer\'s notes against the app and picks at most seven questions.'],
  t:[2,1,'if','Finished\nin time?','','script','A script checks for the pull request, whatever Claude says.','scripts/confirm.sh'],
  s:to(2,2,'Save unfinished work'),
@@ -155,7 +155,7 @@ save:{up:'loop',title:'Save unfinished work',intro:'However Claude\'s turn ends 
 review:{up:'loop',title:'Tests and review',intro:'Two gates. Machines check first, then a second Claude that did not build it tries to show it is wrong.',file:'.github/workflows/review.yml',
  nodes:{
  pr:[0,0,'doc','Pull request','','claude','Opened by the run that did the work.'],
- ck:[1,0,'if','Project\'s own\nchecks pass?','','script','The project\'s own tests. It can also list its screens: then a script of Biryani\'s opens each one in a browser, checks it, looks for text that is cut off, and takes a picture.','templates/.github/workflows/pr.yml'],
+ ck:[1,0,'if','Project\'s own\nchecks pass?','','script','The project\'s own tests. It can also list its screens: then a script of Biryani\'s opens each one in a browser, checks it, looks for text that is cut off, and takes a picture. It opens the same screens in the version before, so there is something to compare. If code for a screen changed and no picture did, it says so.','templates/.github/workflows/pr.yml'],
  u:[2,0,'if','UAT ready, if\nit needs one?','','script','A missing or half-written UAT goes straight back, before any Claude is used. So does a backlog that is not in the format the loop can read.','scripts/check-uat.sh'],
  rd:[2,1,'process','Second Claude\nreads it','read-only','claude','It decides what "done" should mean before reading how the change describes itself. Another one only looks at pictures of what changed on screen, and says which of your criteria are broken. It also compares new backlog items with every title there is. It can\'t change anything.'],
  v:[2,2,'if','Good to\nmerge?','','claude','Real problems stop a merge. So does breaking one of your criteria for how it looks: a script decides that, at most twice for the same change. Smaller notes are kept for your next playtest.'],

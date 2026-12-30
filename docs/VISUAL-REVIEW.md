@@ -23,7 +23,7 @@ less usage, then speed.
 
 ## To build, in three releases
 
-**First**
+**First** (built on 2026-12-30, see [how it went](#the-first-release-tried-on-past-changes))
 
 - **The same list in both versions.** Today `main`'s list is opened in the old version, so a renamed
   view has no "before" ([Scheddy #186](https://github.com/kirktobridge/scheddy/pull/186)), and a flaw on a
@@ -76,7 +76,7 @@ Versions of Scheddy: the merge commit, compared with the one before it on `main`
 |---|---|---|
 | `dda6494` | The "Mobile layout" button is huge on a phone | go back |
 | `75caa15` | The new Leave balance panel is too wide | go back |
-| `c8581a5` | A second box around the first day of a picked trip | go back |
+| `c8581a5` | A second box around the first day of a picked trip. It was there before this change, so an earlier one caused it | pass |
 | `7ba9d20`, `60d5351`, `5c13088` | Green windows, color wheel, free-hours shading: all "Good" | pass |
 | `3654dbc`, `02e0de8`, `ccab379`, `a0b5c6c`, `9672f5d`, `700836b` | Six more he called "Good" | pass |
 
@@ -92,6 +92,37 @@ allowed. Put the answer through `judge-looks.sh`. About $0.10 to $0.75 per run. 
 `probe.cjs` was tested by breaking the 131 views on purpose: it found 42 of 44 cut-off texts, 43 of 43
 buttons out of reach and 29 of 42 overlaps, with no false alarm on `main`.
 
+## The first release, tried on past changes
+
+On 2026-12-30, on throwaway copies of Scheddy.
+
+**The same list.** With nine changes from after the views got their list, and seven older ones whose
+views were put in today's format:
+
+| What | Result |
+|---|---|
+| Renamed views in #186 | Both have a "before" now |
+| Views a change added, such as a Settings panel or a sort order | Nearly all have a "before", because the page existed already |
+| The color wheel, and "Desktop layout" on a phone | A new screen, because the button to get there doesn't exist in the old version |
+| Screen code changed, no picture did | Said so once, on a cleanup nobody was meant to notice (`cda1ab9`) |
+
+Views that a change adds are listed first, or they'd fall out of the 20 when a change touches everything.
+
+**The look.** With only the same list and v1.15's question, the wide panel was noticed in 4 of 4 runs and
+let pass in 4 of 4: "it was like that before", because the panels next to it were just as wide. So Claude
+now also says whether that very part was there before, and the script decides.
+
+| With the final instructions | Runs | Sent back |
+|---|---|---|
+| Wide Leave balance panel (`75caa15`) | 4 | 4 |
+| Huge "Mobile layout" button (`dda6494`) | 2 | 2 |
+| Color wheel with a field made far too tall, on purpose | 1 | 1 |
+| Color wheel as he liked it (`60d5351`) | 2 | 1: the color you're editing isn't marked |
+| `700836b`, `02e0de8`, `ccab379` and #186, all liked | 8 | 0 |
+| The stray box (`c8581a5`) | 2 | 0, and rightly so: it was there before |
+
+Not repeated with these instructions: `7ba9d20`, `5c13088`, `3654dbc`, `a0b5c6c`, `9672f5d`.
+
 ## What it costs today
 
 | | |
@@ -103,5 +134,7 @@ buttons out of reach and 29 of 42 overlaps, with no false alarm on `main`.
 
 ## Not seen for real yet
 
+- The builder comparing the screens itself, and a review with this release.
+- The score counting something the owner found. It counts from the first feedback sorted after this.
 - An item sent back for its looks, and fixed.
 - The look being skipped because nothing changed.

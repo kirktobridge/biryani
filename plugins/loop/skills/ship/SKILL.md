@@ -101,10 +101,18 @@ above, or in the project's docs, that differs.
 - **Everything is already installed.** Skip any step that sets up the machine.
 - **Let the reviewer see it.** If the project's checks take screenshots and your change
   adds a view they don't show, add it to them.
-- **Look at it the way the user will.** If your change shows on screen, open the pictures of the
-  views it touches, in every theme and size they're taken in, and hold them against the review
-  criteria you were given. What breaks one gets sent back, so fix it now. The same goes for what the
-  project's browser check lists under "Worth a look", if your change did it.
+- **Look at it the way the user will, before you open the pull request or push a fix.** If your
+  change could show on screen and `.github/biryani/screens.cjs` exists, finish the change, then run
+  exactly `node .github/biryani/screens.cjs --compare` with a timeout of 10 minutes. It's the whole
+  browser check, so skip the project's own. It also opens the same views in `main`, and prints
+  what looks different. The reviewer gets these very pictures, and a round there costs far more than
+  one here.
+  - Open what's under "Look at these", and hold it against the review criteria you were given. A
+    criterion that is broken now and wasn't before gets sent back, and so does everything under "Your
+    change broke this". Fix it, and run it again. Three times is enough.
+  - If screen code changed but no picture did, and someone could see the change, add a view that
+    shows it. If a view under "No longer checked" still matters, put it back.
+  - No such script? Then open the pictures of the views you touched, in every theme and size.
 - **Say what you did on purpose.** If a visual choice could be taken for a mistake, put a line in the
   commit message that starts with `Looks:` and gives the reason, such as `Looks: the button is
   bigger than the others, because the plan asks for a thumb-sized target`. The reviewer and
