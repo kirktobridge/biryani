@@ -8,8 +8,8 @@ description: Talk an idea through with the user in a live chat until an unattend
 The user has an idea. Someone who can't ask them anything will build it. Find out what
 that person needs, quickly, and write it down where they will find it.
 
-You don't build anything here. Change only the backlog and `docs/plans/`. The backlog skill
-(`../backlog/SKILL.md`) says whether that is one table or a file per item.
+You don't build anything here. Change only `docs/backlog/` and `docs/plans/`. The backlog skill
+(`../backlog/SKILL.md`) says how an item is written.
 
 ## 1. Read before you ask
 
@@ -28,7 +28,7 @@ in. Then, before any other question:
 - **Look for work this would undo.** The loop keeps building while you talk. If an open item
   or an open pull request would be replaced or redone by the idea, say so right away, before
   your first question, and offer to put it on hold. On hold means "On hold: may be replaced
-  by ..." in its **Needs you** cell, without a question mark, saved at once as step 5 says. It counts as soon as the script prints
+  by ..." under `needs_you` in its file, without a question mark, saved at once as step 5 says. It counts as soon as the script prints
   `SAVED:`: from then on, nothing that finishes that item is merged.
   Take it off hold, or drop the item, when you write the idea down.
 - **Facts are your job.** Never ask what you could look up in the code, the docs or on
@@ -82,7 +82,7 @@ correct and play back only that part. **Write nothing until they say yes.**
 
 ## 4. Write it down
 
-Follow the backlog skill (`../backlog/SKILL.md`, next to this one) for rows, order and
+Follow the backlog skill (`../backlog/SKILL.md`, next to this one) for the files, order and
 sizes. Split it into items that are useful by themselves. Their yes is the OK that skill
 asks for, so leave **Needs you** empty, unless they left something open on purpose.
 
@@ -94,13 +94,13 @@ missing, tell the user what it is and what allowing it means, and offer a separa
 request for it that they merge. Until then, say so in the first item that needs it, under
 **Needs you**.
 
-**Write down what depends on what**, if the project keeps one file per item: between the new
+**Write down what depends on what**, under `depends_on`: between the new
 items, and on every open item they need. Say it in the playback too, in plain words.
 
 Anything with rules or choices gets a plan in `docs/plans/`:
 
 ```markdown
-# Plan N: <outcome>
+# <outcome>
 ## Goal            who it helps and when, in the user's own words where you can
 ## Rules           each rule with its examples: situation -> right outcome
 ## Not included
@@ -114,9 +114,8 @@ for made-up ones that show the same thing.
 
 ## 5. Hand it over
 
-1. `git fetch origin main`, and make the change on top of the latest `origin/main`. Pick IDs
-   and plan numbers only now, because the loop may have used some since you started. With one
-   file per item you pick none: a script gives them out when it's merged.
+1. `git fetch origin main`, and make the change on top of the latest `origin/main`.
+   Don't pick numbers: a script gives them out when it's merged.
 2. Run the project's tests if the backlog has any and you can.
 3. Write the commit message and the pull request's text to two files outside the project,
    then run this inside the project. TOPIC is a few plain words, such as `calendar-rows`:

@@ -777,114 +777,26 @@ tell('server: the log never has the key','started' in (d/'timer.log').read_text(
 for n,u in(('unreachable','file:///nowhere'),('broken',(d/'broken').as_uri())):
     (d/'last-starts.json').unlink(); Hub.seen=[]; r=server(d,u); tell(f'server: newest timer {n}, uses the last one',r.returncode==0 and len(Hub.seen)==1,r)
 (d/'last-starts.json').unlink(); Hub.code=401; r=server(d,good); tell('server: a failure is passed on',r.returncode==1 and 'expired' in r.stdout,r)
-# ---- Branch names: save-idea.sh, check-name.sh, find-strays.sh ----
-IDEA='## Open\n\n| ID | Title | Size | Plan | Feedback | Needs you |\n|--|--|--|--|--|--|\n| B-17 | Trips | S | | | |\n\n## Done\n\n| ID | Title | Plan | Done |\n|--|--|--|--|\n| B-01 | x | | ✅ 2026-01-01 |\n'
-ROW="sed -i 's/^| B-17.*/&\\n| B-18 | Rows | M | | ask | |/' docs/BACKLOG.md; "
-def idea(name,do,want,args='calendar-rows ../m ../p',later='',prs=[],post='',env={}):
-    """do: what the chat did. later: what landed on main meanwhile. want(r, l, git in the project)"""
-    d=tempfile.mkdtemp(); Path(d+'/m').write_text('docs: plan rows (B-18)\n\nWhy.\n'); Path(d+'/p').write_text('The text.\n')
-    sh(f"git init -q --bare -b main r.git; git clone -q r.git w 2>/dev/null; cd w; {IDENT} mkdir -p docs/plans src; cat > docs/BACKLOG.md <<'X'\n{IDEA}X\necho p > docs/plans/plan-1-x.md; echo 1 > src/a; git add -A; git commit -qm base; git push -q origin HEAD:main; git switch -qc claude/given",d)
-    if later: sh(f'git clone -q r.git o; cd o; {IDENT} {later} git add -A; git commit -qm later; git push -q origin HEAD:main',d)
-    q=lambda c:subprocess.run(['bash','-c',c],cwd=d+'/w',text=True,capture_output=True).stdout.strip()
-    pre=f'cd {d}/w; git config user.name a; git config user.email a@a; git remote set-url origin https://github.com/o/r.git; export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=url.{d}/r.git.insteadOf GIT_CONFIG_VALUE_0=https://github.com/o/r.git\n{do}\n'
-    q2=lambda c:q(f'export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=url.{d}/r.git.insteadOf GIT_CONFIG_VALUE_0=https://github.com/o/r.git; {c}')
-    res.append(run(pre+f'$BIRYANI/scripts/save-idea.sh {args}{post}',name,[('pulls?state=all',prs)],env,want=lambda r,o,l,t:want(r,l,q2)))
-there=lambda q:q('git ls-remote origin "refs/heads/auto/*" | cut -f2')
-def saved(r,l,q): return r.returncode==0 and 'SAVED: https://github.com/o/r/pull/99' in r.stdout and there(q)=='refs/heads/auto/idea-calendar-rows' and 'B-18' in q('git show origin/auto/idea-calendar-rows:docs/BACKLOG.md || git show HEAD:docs/BACKLOG.md') and q('git status --porcelain')=='' and q('git branch --show-current')=='auto/idea-calendar-rows'
-def refused(word,remote=''): return lambda r,l,q:r.returncode==1 and word in r.stderr and 'SAVED:' not in r.stdout and there(q)==remote and 'title=' not in l
-PLAN='echo p > docs/plans/plan-2-rows.md; '
-idea('idea: saves what was not committed',ROW+PLAN,lambda r,l,q:saved(r,l,q) and 'title=docs: plan rows (B-18)' in l and 'head=auto/idea-calendar-rows' in l and 'draft=false' in l and q('git show --name-only --format= HEAD').split()==['docs/BACKLOG.md','docs/plans/plan-2-rows.md'])
-idea('idea: saves what was committed',ROW+'git commit -qam x; git commit -q --allow-empty -m y',lambda r,l,q:saved(r,l,q) and q('git log --format=%s').split('\n')==['docs: plan rows (B-18)','base'])
-idea('idea: held back as a draft',ROW,lambda r,l,q:saved(r,l,q) and 'draft=true' in l,args='--draft calendar-rows ../m ../p')
-idea('idea: goes on the newest main',ROW,lambda r,l,q:saved(r,l,q) and q('cat src/a')=='2' and q('git log --format=%s -2').split('\n')[1]=='later',later='echo 2 > src/a;')
-idea('idea: from a folder inside the project',ROW+'cd src',saved,args='calendar-rows ../../m ../../p')
-idea('idea: code is refused, and stays',ROW+'echo 9 > src/a',lambda r,l,q:refused('src/a')(r,l,q) and q('cat src/a')=='9')
-idea('idea: a new file elsewhere is refused',ROW+'echo 9 > src/new',refused('src/new'))
-idea('idea: committed code is refused',ROW+'echo 9 > src/a; git commit -qam x',refused('src/a'))
-idea('idea: a file moved out of plans is refused','git mv docs/plans/plan-1-x.md src/x.md',refused('src/x.md'))
-idea('idea: nothing to save','true',refused('nothing differs'))
-idea('idea: clash with main, and the change stays',"sed -i 's/Trips/Trips mine/' docs/BACKLOG.md",lambda r,l,q:refused('the same item')(r,l,q) and 'Trips mine' in q('cat docs/BACKLOG.md'),later="sed -i 's/Trips/Trips theirs/' docs/BACKLOG.md;")
-idea('idea: a row next to one that changed on main',ROW,lambda r,l,q:saved(r,l,q) and sorted(x[:6] for x in q('cat docs/BACKLOG.md').split('\n') if x.startswith('| B-'))==['| B-01','| B-18','| B-19'],later="sed -i 's/^| B-17.*/| B-19 | Other | S | | | |/' docs/BACKLOG.md;")
-idea('idea: a broken row is refused',"sed -i 's/^| B-17.*/&\\n| B-18 | Rows |/' docs/BACKLOG.md",refused('B-18 has 2 cells instead of 6'))
-IGN=ROW+"echo pics > .gitignore; git add .gitignore; git commit -qm i; git push -q origin HEAD:main; mkdir -p docs/plans/m/pics; echo x > docs/plans/m/pics/a.png; "
-idea('idea: ignored pictures are not left out quietly',IGN,lambda r,l,q:refused('docs/plans/m/pics/a.png')(r,l,q))
-idea('idea: ignored pictures, committed on purpose',IGN+'git add -f docs/plans; git commit -qm p',lambda r,l,q:saved(r,l,q) and 'docs/plans/m/pics/a.png' in q('git show --name-only --format= HEAD'))
-idea('idea: a Mac folder file is no reason to stop',ROW+"echo .DS_Store > .git/info/exclude; touch docs/plans/.DS_Store",saved)
-idea('idea: ID taken meanwhile',ROW,refused('already uses B-18'),later="echo '| B-18 | Done thing | | ✅ 2026-01-02 |' >> docs/BACKLOG.md;")
-idea('idea: plan number taken meanwhile',ROW+PLAN,refused('already has a plan 2'),later='echo o > docs/plans/plan-2-other.md;')
-for bad_ in('Rows','a_b','../x','-a','a--b','a'*41,'"a b"'): idea('idea: topic '+bad_[:8],ROW,refused('NOT SAVED'),args=f'{bad_} ../m ../p')
-idea('idea: missing text',ROW,refused('missing or empty'),args='calendar-rows ../m ../nope')
-AGAIN='$BIRYANI/scripts/save-idea.sh calendar-rows ../m ../p > /dev/null; '
-idea('idea: again finds the pull request',ROW+AGAIN+': > $LOG',lambda r,l,q:r.returncode==0 and 'SAVED: https://x/1' in r.stdout and 'title=' not in l,prs=[{'html_url':'https://x/1'}])
-idea('idea: again after no pull request',ROW+AGAIN,saved)
-idea('idea: topic used for something else',ROW+AGAIN+"git switch -q claude/given; sed -i 's/Trips/Trips!/' docs/BACKLOG.md",lambda r,l,q:r.returncode==1 and 'already exists with something else' in r.stderr)
-idea('idea: no pull request is not saved',ROW+'printf "#!/bin/sh\\nexit 1\\n" > ${FIX%fix}gh',lambda r,l,q:r.returncode==1 and 'HALF SAVED' in r.stderr and 'SAVED: http' not in r.stdout and there(q)!='')
-
-# ---- save-triage.sh: Claude runs it once, after sorting feedback ----
-def triage(name,do,want,prs=[],post='',branch='auto/triage-8-77'):
-    d=tempfile.mkdtemp()
-    sh(f"git init -q --bare -b main r.git; git clone -q r.git w 2>/dev/null; cd w; {IDENT} mkdir -p docs/plans src .feedback; echo .feedback/ >> .git/info/exclude; echo '{IDEA}' > docs/BACKLOG.md; echo 1 > src/a; git add -A; git commit -qm base; git push -q origin HEAD:main; git switch -qc {branch}; echo '- Done' > .feedback/reply.md; printf '# docs: sort it\\n\\nThe text.\\n' > .feedback/pull-request.md",d)
-    q=lambda c:subprocess.run(['bash','-c',c],cwd=d+'/w',text=True,capture_output=True).stdout.strip()
-    res.append(run(f'cd {d}/w; git config user.name a; git config user.email a@a\n{do}\n$BIRYANI/scripts/save-triage.sh{post}',name,[('pulls?state=all',prs),('/comments',[])],want=lambda r,o,l,t:want(r,l,q)))
-said=lambda l:'issues/8/comments' in l
-def kept(r,l,q): return r.returncode==0 and 'SAVED: https://github.com/o/r/pull/99' in r.stdout and there(q)=='refs/heads/auto/triage-8-77' and 'B-18' in q('git show origin/auto/triage-8-77:docs/BACKLOG.md') and 'title=docs: sort it' in l and said(l) and q('cat .feedback/comment.md').split('\n')==['- Done','','','Saved in https://github.com/o/r/pull/99.','','<!-- biryani:sorted 77 -->'] and q('cat .feedback/pull-request-text.md')=='The text.'
-def unsaved(word): return lambda r,l,q:r.returncode==1 and word in r.stderr and 'SAVED:' not in r.stdout and not said(l) and there(q)=='' and 'title=' not in l
-triage('sorted: saves, opens and replies',ROW,kept)
-triage('sorted: with a new plan',ROW+'echo p > docs/plans/plan-2-x.md',lambda r,l,q:kept(r,l,q) and q('git show --name-only --format= HEAD').split()==['docs/BACKLOG.md','docs/plans/plan-2-x.md'])
-triage('sorted: already committed by Claude',ROW+'git commit -qam x',lambda r,l,q:kept(r,l,q) and q('git log --format=%s -1')=='x')
-triage('sorted: from a folder inside the project',ROW+'cd src',kept)
-triage('sorted: nothing had to change','rm .feedback/pull-request.md',lambda r,l,q:r.returncode==0 and 'SAVED: nothing had to change' in r.stdout and said(l) and there(q)=='' and 'title=' not in l and q('cat .feedback/comment.md').endswith('Nothing in the backlog had to change.\n\n<!-- biryani:sorted 77 -->'))
-triage('sorted: a touched lock file stays out',ROW+'echo 2 > src/a; git add src/a',lambda r,l,q:kept(r,l,q) and q('git show --name-only --format= HEAD')=='docs/BACKLOG.md')
-triage('sorted: committed code is refused',ROW+'echo 2 > src/a; git commit -qam x',unsaved('src/a'))
-triage('sorted: a broken backlog is refused',"sed -i 's/| S |/| huge |/' docs/BACKLOG.md",unsaved('needs S, M or L'))
-triage('sorted: no reply yet',ROW+'rm .feedback/reply.md',unsaved('reply.md'))
-triage('sorted: no pull request text yet',ROW+'rm .feedback/pull-request.md',unsaved('pull-request.md'))
-triage('sorted: only on its own branch',ROW,unsaved('only works on the branch'),branch='auto/run-77')
-triage('sorted: a refused push is not saved',ROW+'git remote set-url origin /nowhere',lambda r,l,q:r.returncode==1 and 'refused the push' in r.stderr and not said(l) and 'title=' not in l)
-triage('sorted: again finds the pull request',ROW+'$BIRYANI/scripts/save-triage.sh > /dev/null; : > $LOG',lambda r,l,q:r.returncode==0 and 'SAVED: https://x/1' in r.stdout and 'title=' not in l and said(l),prs=[{'html_url':'https://x/1'}])
-
-# ---- merge-backlog.py: the backlog, item by item ----
-HEAD_='# Backlog\n\nIntro.\n\n## Open\n\n| ID | T | Needs you |\n|--|--|--|\n'
-def bl(open_,done='B-01',intro='Intro.'):
-    row=lambda x:'| '+x.replace(':',' | ')+' | |\n'
-    return HEAD_.replace('Intro.',intro)+''.join(map(row,open_.split()))+'\n## Done\n\n| ID | T |\n|--|--|\n'+''.join(map(row,done.split()))
-def rowed(name,base,ours,theirs,want,code=0):
-    """want: the merged file, or None for a real conflict"""
-    for way,(a,b_) in(('',(ours,theirs)),(' (other way)',(theirs,ours))):
-        d=tempfile.mkdtemp()
-        for n,x in(('b',base),('o',a),('t',b_)): Path(d+'/'+n).write_text(x)
-        r=subprocess.run([ROOT+'/scripts/merge-backlog.py','b','o','t'],cwd=d,text=True,capture_output=True); got=Path(d+'/o').read_text()
-        wants=want if isinstance(want,(list,tuple)) else [want]
-        tell('rows: '+name+way,r.returncode==1 if want is None else r.returncode==0 and got in wants,r.stderr+got)
-A3='B-1:a B-2:b B-3:c'
-rowed('neighbors changed',bl(A3),bl('B-1:a2 B-2:b B-3:c'),bl('B-1:a B-2:b2 B-3:c'),bl('B-1:a2 B-2:b2 B-3:c'))
-rowed('one ships, its neighbor is answered',bl(A3),bl('B-1:a B-3:c','B-01 B-2:b'),bl('B-1:a2 B-2:b B-3:c2'),bl('B-1:a2 B-3:c2','B-01 B-2:b'))
-rowed('one ships, new ones come behind it',bl(A3),bl('B-1:a B-2:b','B-01 B-3:c'),bl(A3+' B-4:d B-5:e'),bl('B-1:a B-2:b B-4:d B-5:e','B-01 B-3:c'))
-rowed('the last one ships while new ones come',bl('B-1:a'),bl('','B-01 B-1:a'),bl('B-1:a B-2:b'),bl('B-2:b','B-01 B-1:a'))
-rowed('two ship',bl(A3),bl('B-2:b B-3:c','B-01 B-1:a'),bl('B-1:a B-3:c','B-01 B-2:b'),[bl('B-3:c','B-01 B-1:a B-2:b'),bl('B-3:c','B-01 B-2:b B-1:a')])
-rowed('new ones in the same place',bl(A3),bl('B-1:a B-8:x B-2:b B-3:c'),bl('B-1:a B-9:y B-2:b B-3:c'),[bl('B-1:a B-8:x B-9:y B-2:b B-3:c'),bl('B-1:a B-9:y B-8:x B-2:b B-3:c')])
-rowed('new one on top',bl(A3),bl('B-9:y '+A3),bl('B-1:a2 B-2:b B-3:c'),bl('B-9:y B-1:a2 B-2:b B-3:c'))
-rowed('a new order, and an answer',bl(A3),bl('B-3:c B-1:a B-2:b'),bl('B-1:a B-2:b2 B-3:c'),bl('B-3:c B-1:a B-2:b2'))
-rowed('a new order, one ships and one is new',bl(A3),bl('B-3:c B-1:a B-2:b'),bl('B-2:b B-3:c B-4:d','B-01 B-1:a'),bl('B-3:c B-4:d B-2:b','B-01 B-1:a'))
-rowed('the same change twice',bl(A3),bl('B-1:a2 B-2:b B-3:c'),bl('B-1:a2 B-2:b B-3:c'),bl('B-1:a2 B-2:b B-3:c'))
-rowed('the text and a row',bl(A3),bl(A3,intro='New intro.'),bl('B-1:a2 B-2:b B-3:c'),bl('B-1:a2 B-2:b B-3:c',intro='New intro.'))
-rowed('dropped on one side',bl(A3),bl('B-1:a B-3:c'),bl('B-1:a2 B-2:b B-3:c'),bl('B-1:a2 B-3:c'))
-rowed('the same item changed differently: conflict',bl(A3),bl('B-1:x B-2:b B-3:c'),bl('B-1:y B-2:b B-3:c'),None)
-rowed('changed while it ships: conflict',bl(A3),bl('B-1:a B-3:c','B-01 B-2:b'),bl('B-1:a B-2:b2 B-3:c'),None)
-rowed('the same new ID for two things: conflict',bl(A3),bl('B-9:x '+A3),bl(A3+' B-9:y'),None)
-rowed('two new orders: conflict',bl(A3),bl('B-3:c B-1:a B-2:b'),bl('B-2:b B-1:a B-3:c'),None)
-rowed('the text on both sides: conflict',bl(A3),bl(A3,intro='x'),bl(A3,intro='y'),None)
-rowed('broken format: a conflict, never a guess',bl(A3),bl(A3).replace('## Done','## Finished'),bl('B-1:a2 B-2:b B-3:c'),None)
-rowed('an ID that was there twice: a conflict',bl(A3+' B-1:z'),bl(A3+' B-1:z'),bl('B-1:a2 B-2:b B-3:c B-1:z'),None)
-# What really happened: Scheddy #128 and #129.
-Q='Keep the number? Options: a; b'
-rowed('Scheddy #129',bl('B-91:pto:Q? B-92:sort:Q? B-94:shadcn B-95:buttons'),bl('B-111:box B-91:pto B-92:sort-month B-94:shadcn B-95:buttons'),bl('B-91:pto:Q? B-92:sort:Q? B-94:shadcn:npm? B-95:buttons'),bl('B-111:box B-91:pto B-92:sort-month B-94:shadcn:npm? B-95:buttons'))
-
-# ---- check-backlog.py: the format every script reads ----
-def format(name,text,*words):
-    r=subprocess.run([ROOT+'/scripts/check-backlog.py','-'],input=text,text=True,capture_output=True)
-    tell('format: '+name,(r.returncode==1 and len(r.stdout.splitlines())==len(words) and all(w in r.stdout for w in words)) if words else (r.returncode==0 and r.stdout==''),r.stdout+r.stderr)
+# ---- A project with one file per item ----
 TPL=Path(ROOT+'/templates/docs/BACKLOG.md').read_text()
+IDEA='## Open\n\n| ID | Title | Size | Plan | Feedback | Needs you |\n|--|--|--|--|--|--|\n| B-17 | Trips | S | | | |\n\n## Done\n\n| ID | Title | Plan | Done |\n|--|--|--|--|\n| B-01 | x | | ✅ 2026-01-01 |\n'
+def item(i,st='open',body='',**k):
+    h=dict(id=i,title=k.pop('title',i+' title'),status=st,size=k.pop('size','S'),**k)
+    return '---\n'+''.join(f'{a}: {b}\n' for a,b in h.items())+'---\n'+body
+def filed(items,order=(),plans=()):
+    """{path: text} of a whole backlog, with the table a script would write"""
+    d=Path(tempfile.mkdtemp()); put_(d,{**{f'docs/backlog/{i}.md':x for i,x in items.items()},'docs/backlog/ORDER.md':'# Your order\n\n'+''.join(f'- {i}\n' for i in order),'docs/BACKLOG.md':TPL,**{f'docs/{p}':'plan\n' for p in plans}})
+    r=subprocess.run([BK,'table'],cwd=d,text=True,capture_output=True); (d/'docs/BACKLOG.md').write_text(r.stdout); return d
+def put_(d,files):
+    for p,x in files.items(): (Path(d)/p).parent.mkdir(parents=True,exist_ok=True); (Path(d)/p).write_text(x)
+BK=ROOT+'/scripts/backlog.py'; ENV_={**os.environ,'TODAY':'2026-12-30'}
+def lines(d): return [x for x in (Path(d)/'docs/BACKLOG.md').read_text().split('\n') if x.startswith('| B-') or x.startswith('| new-')]
+def ids_(d): return [x.split('|')[1].strip() for x in lines(d)]
+
+# ---- tests/check_table.py: the format that the other scripts read ----
+def format(name,text,*words):
+    r=subprocess.run([ROOT+'/tests/check_table.py','-'],input=text,text=True,capture_output=True)
+    tell('format: '+name,(r.returncode==1 and len(r.stdout.splitlines())==len(words) and all(w in r.stdout for w in words)) if words else (r.returncode==0 and r.stdout==''),r.stdout+r.stderr)
 format('the template is fine',TPL)
 format('a filled one is fine',IDEA)
 format('dropped items are fine',IDEA.replace('✅ 2026-01-01','✂️ dropped by user'))
@@ -899,12 +811,80 @@ format('the same ID twice',IDEA.replace('B-01','B-17'),'already on line')
 format('a row outside the tables',IDEA+'\n## Later\n\n| B-30 | x |\n','B-30 is outside')
 format('no title',IDEA.replace('Trips',''),'no title')
 
+# ---- Branch names: save-idea.sh, check-name.sh, find-strays.sh ----
+D1='2026-01-01'; START={'B-17':item('B-17',title='Trips'),'B-01':item('B-01','done',title='x',finished=D1)}
+W="printf -- '---\\nid: new-rows\\ntitle: Rows\\nstatus: open\\nsize: M\\n%b---\\n' "
+ROW=W+"'feedback: ask\\n' > docs/backlog/new-rows.md; "; T17="sed -i 's/Trips/%s/' docs/backlog/B-17.md"
+def idea(name,do,want,args='calendar-rows ../m ../p',later='',prs=[],post='',env={},items=START):
+    """do: what the chat did. later: what landed on main meanwhile. want(r, l, git in the project)"""
+    seed_=f"cp -r {filed(items,['B-17'],['plans/plan-1-x.md'])}/docs ." if items else f"mkdir docs; printf '%s' '{IDEA}' > docs/BACKLOG.md"  # none: still one table
+    d=tempfile.mkdtemp(); Path(d+'/m').write_text('docs: plan rows (B-18)\n\nWhy.\n'); Path(d+'/p').write_text('The text.\n')
+    sh(f"git init -q --bare -b main r.git; git clone -q r.git w 2>/dev/null; cd w; {IDENT} mkdir -p src; {seed_}; echo 1 > src/a; git add -A; git commit -qm base; git push -q origin HEAD:main; git switch -qc claude/given",d)
+    if later: sh(f'git clone -q r.git o; cd o; {IDENT} {later} git add -A; git commit -qm later; git push -q origin HEAD:main',d)
+    q=lambda c:subprocess.run(['bash','-c',c],cwd=d+'/w',text=True,capture_output=True).stdout.strip()
+    pre=f'cd {d}/w; git config user.name a; git config user.email a@a; git remote set-url origin https://github.com/o/r.git; export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=url.{d}/r.git.insteadOf GIT_CONFIG_VALUE_0=https://github.com/o/r.git\n{do}\n'
+    q2=lambda c:q(f'export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=url.{d}/r.git.insteadOf GIT_CONFIG_VALUE_0=https://github.com/o/r.git; {c}')
+    res.append(run(pre+f'$BIRYANI/scripts/save-idea.sh {args}{post}',name,[('pulls?state=all',prs)],env,want=lambda r,o,l,t:want(r,l,q2)))
+there=lambda q:q('git ls-remote origin "refs/heads/auto/*" | cut -f2')
+def saved(r,l,q): return r.returncode==0 and 'SAVED: https://github.com/o/r/pull/99' in r.stdout and there(q)=='refs/heads/auto/idea-calendar-rows' and 'id: new-rows' in q('git show origin/auto/idea-calendar-rows:docs/backlog/new-rows.md || git show HEAD:docs/backlog/new-rows.md') and q('git status --porcelain')=='' and q('git branch --show-current')=='auto/idea-calendar-rows'
+def refused(word,remote=''): return lambda r,l,q:r.returncode==1 and word in r.stderr and 'SAVED:' not in r.stdout and there(q)==remote and 'title=' not in l
+PLAN='echo p > docs/plans/plan-2-rows.md; '
+idea('idea: saves what was not committed',ROW+PLAN,lambda r,l,q:saved(r,l,q) and 'title=docs: plan rows (B-18)' in l and 'head=auto/idea-calendar-rows' in l and 'draft=false' in l and q('git show --name-only --format= HEAD').split()==['docs/backlog/new-rows.md','docs/plans/plan-2-rows.md'])
+idea('idea: saves what was committed',ROW+'git add docs; git commit -qam x; git commit -q --allow-empty -m y',lambda r,l,q:saved(r,l,q) and q('git log --format=%s').split('\n')==['docs: plan rows (B-18)','base'])
+idea('idea: held back as a draft',ROW,lambda r,l,q:saved(r,l,q) and 'draft=true' in l,args='--draft calendar-rows ../m ../p')
+idea('idea: goes on the newest main',ROW,lambda r,l,q:saved(r,l,q) and q('cat src/a')=='2' and q('git log --format=%s -2').split('\n')[1]=='later',later='echo 2 > src/a;')
+idea('idea: from a folder inside the project',ROW+'cd src',saved,args='calendar-rows ../../m ../../p')
+idea('idea: code is refused, and stays',ROW+'echo 9 > src/a',lambda r,l,q:refused('src/a')(r,l,q) and q('cat src/a')=='9')
+idea('idea: a new file elsewhere is refused',ROW+'echo 9 > src/new',refused('src/new'))
+idea('idea: committed code is refused',ROW+'echo 9 > src/a; git add docs; git commit -qam x',refused('src/a'))
+idea('idea: a file moved out of plans is refused','git mv docs/plans/plan-1-x.md src/x.md',refused('src/x.md'))
+idea('idea: nothing to save','true',refused('nothing differs'))
+idea('idea: clash with main, and the change stays',T17%'Trips mine',lambda r,l,q:refused('the same item')(r,l,q) and 'Trips mine' in q('cat docs/backlog/B-17.md'),later=T17%'Trips theirs'+';')
+idea('idea: next to an item that changed on main',ROW,lambda r,l,q:saved(r,l,q) and 'size: L' in q('cat docs/backlog/B-17.md'),later="sed -i 's/size: S/size: L/' docs/backlog/B-17.md;")
+idea('idea: a broken item is refused',"echo x > docs/backlog/new-rows.md",refused('must start with a header'))
+idea('idea: a project that still has one table',ROW,refused('still keeps its backlog in one table'),later='git rm -rq docs/backlog;')
+IGN=ROW+"echo pics > .gitignore; git add .gitignore; git commit -qm i; git push -q origin HEAD:main; mkdir -p docs/plans/m/pics; echo x > docs/plans/m/pics/a.png; "
+idea('idea: ignored pictures are not left out quietly',IGN,lambda r,l,q:refused('docs/plans/m/pics/a.png')(r,l,q))
+idea('idea: ignored pictures, committed on purpose',IGN+'git add -f docs/plans; git commit -qm p',lambda r,l,q:saved(r,l,q) and 'docs/plans/m/pics/a.png' in q('git show --name-only --format= HEAD'))
+idea('idea: a Mac folder file is no reason to stop',ROW+"echo .DS_Store > .git/info/exclude; touch docs/plans/.DS_Store",saved)
+for bad_ in('Rows','a_b','../x','-a','a--b','a'*41,'"a b"'): idea('idea: topic '+bad_[:8],ROW,refused('NOT SAVED'),args=f'{bad_} ../m ../p')
+idea('idea: missing text',ROW,refused('missing or empty'),args='calendar-rows ../m ../nope')
+AGAIN='$BIRYANI/scripts/save-idea.sh calendar-rows ../m ../p > /dev/null; '
+idea('idea: again finds the pull request',ROW+AGAIN+': > $LOG',lambda r,l,q:r.returncode==0 and 'SAVED: https://x/1' in r.stdout and 'title=' not in l,prs=[{'html_url':'https://x/1'}])
+idea('idea: again after no pull request',ROW+AGAIN,saved)
+idea('idea: topic used for something else',ROW+AGAIN+"git switch -q claude/given; "+T17%'Trips!',lambda r,l,q:r.returncode==1 and 'already exists with something else' in r.stderr)
+idea('idea: no pull request is not saved',ROW+'printf "#!/bin/sh\\nexit 1\\n" > ${FIX%fix}gh',lambda r,l,q:r.returncode==1 and 'HALF SAVED' in r.stderr and 'SAVED: http' not in r.stdout and there(q)!='')
+
+# ---- save-triage.sh: Claude runs it once, after sorting feedback ----
+def triage(name,do,want,prs=[],post='',branch='auto/triage-8-77'):
+    d=tempfile.mkdtemp()
+    sh(f"git init -q --bare -b main r.git; git clone -q r.git w 2>/dev/null; cd w; {IDENT} mkdir -p src .feedback; cp -r {filed(START,['B-17'],['plans/plan-1-x.md'])}/docs .; echo .feedback/ >> .git/info/exclude; echo 1 > src/a; git add -A; git commit -qm base; git push -q origin HEAD:main; git switch -qc {branch}; echo '- Done' > .feedback/reply.md; printf '# docs: sort it\\n\\nThe text.\\n' > .feedback/pull-request.md",d)
+    q=lambda c:subprocess.run(['bash','-c',c],cwd=d+'/w',text=True,capture_output=True).stdout.strip()
+    res.append(run(f'cd {d}/w; git config user.name a; git config user.email a@a\n{do}\n$BIRYANI/scripts/save-triage.sh{post}',name,[('pulls?state=all',prs),('/comments',[])],want=lambda r,o,l,t:want(r,l,q)))
+said=lambda l:'issues/8/comments' in l
+def kept(r,l,q): return r.returncode==0 and 'SAVED: https://github.com/o/r/pull/99' in r.stdout and there(q)=='refs/heads/auto/triage-8-77' and 'id: new-rows' in q('git show origin/auto/triage-8-77:docs/backlog/new-rows.md') and 'title=docs: sort it' in l and said(l) and q('cat .feedback/comment.md').split('\n')==['- Done','','','Saved in https://github.com/o/r/pull/99.','','<!-- biryani:sorted 77 -->'] and q('cat .feedback/pull-request-text.md')=='The text.'
+def unsaved(word): return lambda r,l,q:r.returncode==1 and word in r.stderr and 'SAVED:' not in r.stdout and not said(l) and there(q)=='' and 'title=' not in l
+triage('sorted: saves, opens and replies',ROW,kept)
+triage('sorted: with a new plan',ROW+'echo p > docs/plans/plan-2-x.md',lambda r,l,q:kept(r,l,q) and q('git show --name-only --format= HEAD').split()==['docs/backlog/new-rows.md','docs/plans/plan-2-x.md'])
+triage('sorted: already committed by Claude',ROW+'git add docs; git commit -qam x',lambda r,l,q:kept(r,l,q) and q('git log --format=%s -1')=='x')
+triage('sorted: from a folder inside the project',ROW+'cd src',kept)
+triage('sorted: nothing had to change','rm .feedback/pull-request.md',lambda r,l,q:r.returncode==0 and 'SAVED: nothing had to change' in r.stdout and said(l) and there(q)=='' and 'title=' not in l and q('cat .feedback/comment.md').endswith('Nothing in the backlog had to change.\n\n<!-- biryani:sorted 77 -->'))
+triage('sorted: a touched lock file stays out',ROW+'echo 2 > src/a; git add src/a',lambda r,l,q:kept(r,l,q) and q('git show --name-only --format= HEAD')=='docs/backlog/new-rows.md')
+triage('sorted: committed code is refused',ROW+'echo 2 > src/a; git add docs; git commit -qam x',unsaved('src/a'))
+triage('sorted: a broken backlog is refused',"sed -i 's/size: S/size: huge/' docs/backlog/B-17.md",unsaved('size must be'))
+triage('sorted: no reply yet',ROW+'rm .feedback/reply.md',unsaved('reply.md'))
+triage('sorted: no pull request text yet',ROW+'rm .feedback/pull-request.md',unsaved('pull-request.md'))
+triage('sorted: only on its own branch',ROW,unsaved('only works on the branch'),branch='auto/run-77')
+triage('sorted: a refused push is not saved',ROW+'git remote set-url origin /nowhere',lambda r,l,q:r.returncode==1 and 'refused the push' in r.stderr and not said(l) and 'title=' not in l)
+triage('sorted: again finds the pull request',ROW+'$BIRYANI/scripts/save-triage.sh > /dev/null; : > $LOG',lambda r,l,q:r.returncode==0 and 'SAVED: https://x/1' in r.stdout and 'title=' not in l and said(l),prs=[{'html_url':'https://x/1'}])
+
 # ---- land.sh and recheck.sh, in a real repo that stands in for GitHub ----
+ABC={'B-01':item('B-01',title='a'),'B-02':item('B-02',title='b'),'B-03':item('B-03',title='c')}; retitle=lambda i,t:f"sed -i 's/^title: .*/title: {t}/' docs/backlog/{i}.md"
 def shop(mine,main,hook='',tested='old'):
     """main and auto/run-1, each with a change. tested: old = combined before main moved, new = after"""
     d=tempfile.mkdtemp()
-    sh(f"git init -q --bare -b main r.git; git -C r.git config uploadpack.allowAnySHA1InWant true; git clone -q r.git w 2>/dev/null; cd w; {IDENT} mkdir -p docs/plans src; echo '{bl(A3)}' > docs/BACKLOG.md; echo 1 > src/a; git add -A; git commit -qm base; git push -q origin HEAD:main; git switch -qc auto/run-1; {mine}; git add -A; git commit -qm mine; git push -q origin HEAD",d)
-    pull=lambda:sh("git fetch -q origin; git switch -q --detach origin/main; source "+ROOT+"/scripts/backlog-git.sh; backlog_git merge -q --no-ff -m pull auto/run-1; git push -q origin HEAD:refs/pull/5/merge -f; git rev-parse HEAD",d+'/w').split()[-1]
+    sh(f"git init -q --bare -b main r.git; git -C r.git config uploadpack.allowAnySHA1InWant true; git clone -q r.git w 2>/dev/null; cd w; {IDENT} mkdir -p src; cp -r {filed(ABC)}/docs .; echo 1 > src/a; git add -A; git commit -qm base; git push -q origin HEAD:main; git switch -qc auto/run-1; {mine}; git add -A; git commit -qm mine; git push -q origin HEAD",d)
+    pull=lambda:sh("git fetch -q origin; git switch -q --detach origin/main; git merge -q --no-ff -m pull auto/run-1; git push -q origin HEAD:refs/pull/5/merge -f; git rev-parse HEAD",d+'/w').split()[-1]
     if tested=='old': seen=pull()
     sh(f"git switch -q main; {main}; git add -A; git commit -q --allow-empty -m theirs; git push -q origin main",d+'/w')
     if tested=='new': seen=pull()
@@ -913,8 +893,8 @@ def shop(mine,main,hook='',tested='old'):
 def git_in(d): return lambda c:subprocess.run(['bash','-c',c],cwd=d+'/r.git',text=True,capture_output=True).stdout.strip()
 def lands(name,mine,main,want,env={},state='open',settings='{"checks":["true"]}',shows=True,hook='',tested='old',code=None,pre=''):
     d,seen=shop(mine,main,hook,tested); q=git_in(d); head=q('git rev-parse auto/run-1')
-    res.append(run(f"echo '{settings}' > settings.json\n{pre}"+(code or M),'land: '+name,[('pulls/5/files',[{'filename':'src/a'}]),('pulls/5',{'title':'feat: "x" $(y)','merged':shows,'state':state,'draft':False,'head':{'sha':head}})],{**E,'SHA':head,'GITHUB_SHA':seen,'PROJECT_URL':d+'/r.git','GH_TOKEN':'t',**env},want=lambda r,o,l,t:want(r,o,l,q)))
-ONE,TWO="sed -i 's/| B-1 | a/| B-1 | a2/' docs/BACKLOG.md; echo 2 > src/a","sed -i 's/| B-2 | b/| B-2 | b2/' docs/BACKLOG.md"
+    res.append(run(f"echo '{settings}' > settings.json\n{pre}"+(code or M),'land: '+name,[('pulls?state=open',[]),('pulls/5/files',[{'filename':'src/a'}]),('pulls/5',{'title':'feat: "x" $(y)','merged':shows,'state':state,'draft':False,'head':{'sha':head}})],{**E,'SHA':head,'GITHUB_SHA':seen,'PROJECT_URL':d+'/r.git','GH_TOKEN':'t',**env},want=lambda r,o,l,t:want(r,o,l,q)))
+ONE,TWO=retitle('B-01','a2')+'; echo 2 > src/a',retitle('B-02','b2')
 def onto(r,o,l,q): return r.returncode==0 and 'sha='+q('git rev-parse main') in o and 'assignees' not in l and 'a2' in q('git show main:docs/BACKLOG.md') and 'b2' in q('git show main:docs/BACKLOG.md') and q('git show main:src/a')=='2' and q('git log -1 --format=%s%n%b main').split('\n')[:2]==['Merge pull request #5 from o/auto/run-1','feat: "x" $(y)'] and q('git rev-parse main^2')==q('git rev-parse auto/run-1') and q('git log -1 --format=%s main^1')=='theirs'
 kept=lambda r,o,l,q:r.returncode==0 and not any(x.startswith('sha=') for x in o) and 'DELETE' not in l and q('git log -1 --format=%s main')=='theirs'
 asks_=lambda *a:kept(*a) and 'biryani:recheck' in a[2] and 'assignees' not in a[2]
@@ -929,8 +909,7 @@ lands('checked something else: checks again',ONE,TWO,asks_,env={'GITHUB_SHA':'0'
 lands('you closed it during the review: stays out',ONE,TWO,lambda r,o,l,q:r.returncode==0 and 'closed' in r.stderr and 'assignees' in l and 'Merge pull request' not in q('git log --format=%s main'),state='closed')
 lands('GitHub never shows it as merged: closed, so the loop goes on',ONE,TWO,lambda *a:onto(*a) and 'DELETE' not in a[2] and 'pulls/5 -f state=closed' in a[2],shows=False)
 lands('the same code changed: back to Claude',ONE,'echo 9 > src/a',back)
-lands('the same item changed: back to Claude',ONE,"sed -i 's/| B-1 | a/| B-1 | zz/' docs/BACKLOG.md",back)
-lands('the same new ID, far apart (Scheddy B-94): back to Claude',"sed -i 's/^| B-1 /| B-94 | box | |\\n&/' docs/BACKLOG.md","sed -i 's/^| B-3 .*/&\\n| B-94 | shadcn | |/' docs/BACKLOG.md",back)
+lands('the same item changed: back to Claude',ONE,retitle('B-01','zz'),back)
 lands('main is protected: yours',ONE,TWO,lambda *a:kept(*a) and 'assignees' in a[2],hook='exit 1')
 lands('GitHub refuses once: starts over',ONE,TWO,onto,hook='[ -e ran ] || { touch ran; exit 1; }')
 # Someone lands code while land.sh is about to push. The push must fail, and not go in untested.
@@ -944,7 +923,7 @@ RC=script('recheck'); SETS=lambda *c:json.dumps({'setup':['echo hi > installed']
 def again(name,want,*checks,main=MORE,**k):
     lands('again: '+name,ONE,main,want,settings=SETS(*checks),code='git clone -q $PROJECT_URL work; cd work\n'+RC,**k)
 on=lambda *a:onto(*a) and 'carry_on=yes' in a[1]
-again('both together pass: lands',on,'test "$(cat src/a src/b | paste -sd -)" = 2-3','grep -q a2 docs/BACKLOG.md && grep -q b2 docs/BACKLOG.md','test -e installed')
+again('both together pass: lands',on,'test "$(cat src/a src/b | paste -sd -)" = 2-3','grep -q a2 docs/backlog/B-01.md && grep -q b2 docs/backlog/B-02.md','test -e installed')
 again('together they fail: back to Claude, with the reason',lambda *a:back(*a) and 'grep nope src/a' in a[2] and 'why it failed' in a[2] and 'carry_on=yes' in a[1],'true','echo why it failed; grep nope src/a')
 again('a clash since: back to Claude',back,'true',main='echo 9 > src/a')
 again('checks never get the key',on,'test -z "${GH_TOKEN:-}"')
@@ -959,46 +938,34 @@ for n,x,ok in(('a list',['a "b" | c'],1),('nothing',None,1),('text','npm test',0
 
 # Four changes land at the same moment, over and over. Each passes by itself, but together
 # they can break the project: there may never be more things than the limit says. Whatever
-# order they land in, no version of main may ever break that, and no backlog row may get lost.
+# order they land in, no version of main may ever break that, and no change to the backlog may get lost.
 import random
 def rush(seed):
     rnd=random.Random(seed); d=tempfile.mkdtemp(); rule='test $(ls src/x* 2>/dev/null | wc -l) -le $(cat src/limit)'
-    rows=' '.join(f'B-{i}:t' for i in range(1,7)); names=[1,2,3,4]
-    make="git init -q --bare -b main r.git; git -C r.git config uploadpack.allowAnySHA1InWant true; git clone -q r.git w 2>/dev/null; cd w; "+IDENT+f" mkdir -p docs src; echo '{bl(rows)}' > docs/BACKLOG.md; echo 2 > src/limit; git add -A; git commit -qm base; git push -q origin HEAD:main; "
+    rows={f'B-0{i}':item(f'B-0{i}',title='t') for i in range(1,7)}; names=[1,2,3,4]
+    make="git init -q --bare -b main r.git; git -C r.git config uploadpack.allowAnySHA1InWant true; git clone -q r.git w 2>/dev/null; cd w; "+IDENT+f" mkdir -p src; cp -r {filed(rows)}/docs .; echo 2 > src/limit; git add -A; git commit -qm base; git push -q origin HEAD:main; "
     for i in names:
-        make+=f"git switch -q main; git switch -qc auto/run-{i}; sed -i 's/| B-{i+1} | t/| B-{i+1} | t{i}/' docs/BACKLOG.md; "+(f"touch src/x{i}; " if rnd.random()<.8 else '')+(f"echo {rnd.randint(3,4)} > src/limit; " if rnd.random()<.12 else '')+f"git add -A; git commit -qm c{i}; git push -q origin HEAD; "
+        make+=f"git switch -q main; git switch -qc auto/run-{i}; {retitle(f'B-0{i+1}',f't{i}')}; "+(f"touch src/x{i}; " if rnd.random()<.8 else '')+(f"echo {rnd.randint(3,4)} > src/limit; " if rnd.random()<.12 else '')+f"git add -A; git commit -qm c{i}; git push -q origin HEAD; "
     sh(make,d); q=git_in(d); todo=[]
     for i in names:
         w=f'{d}/{i}'; os.mkdir(w); Path(w+'/gh').write_text(FAKE); os.chmod(w+'/gh',0o755); open(w+'/log','w').close(); head=q(f'git rev-parse auto/run-{i}')
-        Path(w+'/settings.json').write_text(json.dumps({'checks':[rule]})); Path(w+'/fix').write_text(json.dumps({'get':[('pulls/',{'title':f'c{i}','merged':True,'state':'open','draft':False,'head':{'sha':head}})]}))
+        Path(w+'/settings.json').write_text(json.dumps({'checks':[rule]})); Path(w+'/fix').write_text(json.dumps({'get':[('pulls?state=open',[]),('pulls/',{'title':f'c{i}','merged':True,'state':'open','draft':False,'head':{'sha':head}})]}))
         e={**os.environ,'PATH':w+':'+os.environ['PATH'],'FIX':w+'/fix','LOG':w+'/log','RUNNER_TEMP':w,'BIRYANI':ROOT,'WAIT':'0','GITHUB_OUTPUT':w+'/out','GITHUB_STEP_SUMMARY':w+'/sum','GITHUB_REPOSITORY':'o/r','GITHUB_REPOSITORY_OWNER':'o','PR':str(i),'SHA':head,'BRANCH':f'auto/run-{i}','PROJECT_URL':d+'/r.git','GH_TOKEN':'t'}
         todo.append((i,w,subprocess.Popen(['bash','-ec','git clone -q $PROJECT_URL work; cd work; for run in 1 2 3 4; do $BIRYANI/scripts/recheck.sh | tee ../said; grep -q "keeps moving" ../said || break; done'],env=e,cwd=w,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)))
     logs={i:x.communicate()[0] for i,w,x in todo}
     on_={i for i in names if q(f'git merge-base --is-ancestor auto/run-{i} main && echo y')}; sent={i for i,w,x in todo if 'send-back' in Path(w+'/log').read_text()}; late=set(names)-on_-sent
     broken=[c for c in q('git rev-list --first-parent main').split() if subprocess.run(['bash','-c',f'git clone -q r.git c-{c}; cd c-{c}; git checkout -q {c}; {rule}'],cwd=d,capture_output=True).returncode]
-    final=q('git show main:docs/BACKLOG.md'); wrong=[i for i in names if (f'| B-{i+1} | t{i} |' in final)!=(i in on_)]
+    final=q('git show main:docs/BACKLOG.md'); wrong=[i for i in names if (f'| B-0{i+1} | t{i} |' in final)!=(i in on_)]
     return not broken and not wrong and not late and not on_&sent and on_,(seed,broken,wrong,on_,sent,late,logs)
 if ONLY in 'rush':
     out=[rush(s) for s in range(6)]; tell('rush: main never breaks, and nothing is lost or left without a word',all(x[0] for x in out),[x[1] for x in out if not x[0]])
     tell('rush: some landed and some were sent back, so this tested something',sum(len(x[1][3]) for x in out)>6 and sum(len(x[1][4]) for x in out)>2,[x[1][3:6] for x in out])
 
 # ---- One file per item: backlog.py, and how things land with it ----
-def item(i,st='open',body='',**k):
-    h=dict(id=i,title=k.pop('title',i+' title'),status=st,size=k.pop('size','S'),**k)
-    return '---\n'+''.join(f'{a}: {b}\n' for a,b in h.items())+'---\n'+body
-def filed(items,order=(),plans=()):
-    """{path: text} of a whole backlog, with the table a script would write"""
-    d=Path(tempfile.mkdtemp()); put_(d,{**{f'docs/backlog/{i}.md':x for i,x in items.items()},'docs/backlog/ORDER.md':'# Your order\n\n'+''.join(f'- {i}\n' for i in order),'docs/BACKLOG.md':TPL,**{f'docs/{p}':'plan\n' for p in plans}})
-    r=subprocess.run([BK,'table'],cwd=d,text=True,capture_output=True); (d/'docs/BACKLOG.md').write_text(r.stdout); return d
-def put_(d,files):
-    for p,x in files.items(): (Path(d)/p).parent.mkdir(parents=True,exist_ok=True); (Path(d)/p).write_text(x)
-BK=ROOT+'/scripts/backlog.py'; ENV_={**os.environ,'TODAY':'2026-12-30'}
-def lines(d): return [x for x in (Path(d)/'docs/BACKLOG.md').read_text().split('\n') if x.startswith('| B-') or x.startswith('| new-')]
-def ids_(d): return [x.split('|')[1].strip() for x in lines(d)]
 def checks(name,items,*words,order=(),plans=(),chat=False):
-    d=filed(items,order,plans); r=subprocess.run([ROOT+'/scripts/check-backlog.py'] if not chat else [BK,'check','--chat'],cwd=d,text=True,capture_output=True)
+    d=filed(items,order,plans); r=subprocess.run([BK,'check',*(['--chat'] if chat else [])],cwd=d,text=True,capture_output=True)
     tell('files: '+name,(r.returncode==1 and len(r.stdout.splitlines())==len(words) and all(w in r.stdout for w in words)) if words else (r.returncode==0 and r.stdout==''),r.stdout+r.stderr)
-D1='2026-01-01'; one_={'B-01':item('B-01','done',finished=D1),'B-02':item('B-02')}
+one_={'B-01':item('B-01','done',finished=D1),'B-02':item('B-02')}
 checks('fine',one_,order=['B-02','B-01'])
 checks('text below the header is never read',{'B-02':item('B-02',body='\nstatus: done\ndepends_on: B-99\n---\nid: x\n')})
 checks('an unknown line',{'B-02':item('B-02',color='red')},'"color: red" is not one of')
@@ -1042,7 +1009,7 @@ def meet(items,main,mine,order=(),plans=(),chat=False):
     r=subprocess.run([BK,'land',x.stdout.strip(),'main','mine'],cwd=d,text=True,capture_output=True,env={**ENV_,'NUMBERS':str(d/'n'),**({'CHAT':'yes'} if chat else {})})
     if r.returncode==0: sh(f'git read-tree {r.stdout.strip()}; rm -rf docs; git checkout-index -a',d)
     return r.returncode,r.stderr,d,(d/'n').read_text() if (d/'n').exists() else ''
-F=lambda i:f'docs/backlog/{i}.md'; at=lambda d,i:(d/F(i)).read_text(); same_check=lambda d:subprocess.run([ROOT+'/scripts/check-backlog.py','docs/BACKLOG.md'],cwd=d,capture_output=True).returncode==0
+F=lambda i:f'docs/backlog/{i}.md'; at=lambda d,i:(d/F(i)).read_text(); same_check=lambda d:subprocess.run([ROOT+'/tests/check_table.py','docs/BACKLOG.md'],cwd=d,capture_output=True).returncode==0
 base_={'B-79':item('B-79',plan='[Plan](plans/t.md)'),'B-80':item('B-80')}; P_=['plans/t.md']
 r=meet(base_,{F('B-94'):item('B-94')},{F('new-rows'):item('new-rows',depends_on='B-79, new-rows-2',body='See new-rows-2.\n'),F('new-rows-2'):item('new-rows-2'),'docs/plans/rows.md':'new-rows needs new-rows-2, not my-new-rows.\n'},plans=P_)
 tell('land: numbers are given out when it lands (Scheddy B-94)',r[0]==0 and 'depends_on: B-79, B-96' in at(r[2],'B-95') and 'See B-96.' in at(r[2],'B-95') and (r[2]/'docs/plans/rows.md').read_text()=='B-95 needs B-96, not my-new-rows.\n' and 'written: 2026-12-30' in at(r[2],'B-95') and r[3].split('\n')[0]=='- B-95: new-rows title' and not list(r[2].glob('docs/backlog/new-*')) and same_check(r[2]),r)
@@ -1067,10 +1034,11 @@ r=meet(base_,{F('B-79'):item('B-79','done',plan='[Plan](plans/t.md)')},{'docs/ba
 
 # In a branch, before anything lands.
 def branch(name,change,want):
-    d=filed({**one_,'B-20':item('B-20',feedback='ask')}); sh(f'git init -q -b main; {IDENT} git add -A; git commit -qm a; git update-ref refs/remotes/origin/main HEAD; git switch -qc b',d); put_(d,change); sh('git add -A; git commit -qm b',d)
-    a,b=(subprocess.run([ROOT+'/scripts/'+x],cwd=d,text=True,capture_output=True,env={**os.environ,'BIRYANI':ROOT}) for x in('check-backlog.py','check-uat.sh')); tell('branch: '+name,want(a,b),(a,b))
+    d=filed({**one_,'B-20':item('B-20',feedback='ask')}); sh(f'git init -q -b main; {IDENT} git add -A; git commit -qm a; git update-ref refs/remotes/origin/main HEAD; git switch -qc b',d); [(d/p).unlink() if x is None else put_(d,{p:x}) for p,x in change.items()]; sh('git add -A; git commit -qm b',d)
+    a,b=(subprocess.run(x,cwd=d,text=True,capture_output=True,env={**os.environ,'BIRYANI':ROOT}) for x in([BK,'check'],[ROOT+'/scripts/check-uat.sh'])); tell('branch: '+name,want(a,b),(a,b))
 branch('a new item',{F('new-a'):item('new-a')},lambda a,b:a.returncode==0 and b.returncode==0)
 branch('a number it picked itself',{F('B-21'):item('B-21')},lambda a,b:a.returncode==1 and 'hands out numbers' in a.stdout)
+branch('the order deleted',{'docs/backlog/ORDER.md':None},lambda a,b:a.returncode==1 and 'ORDER.md was deleted' in a.stdout)
 branch('the table by hand',{'docs/BACKLOG.md':'x\n'},lambda a,b:a.returncode==1 and 'written by a script' in a.stdout)
 branch('done without its UAT',{F('B-20'):item('B-20','done',feedback='ask')},lambda a,b:a.returncode==0 and b.returncode==1 and 'B-20.md is missing' in b.stdout)
 branch('done with its UAT',{F('B-20'):item('B-20','done',feedback='ask'),'docs/uat/B-20.md':head_+ok_case%1},lambda a,b:a.returncode==0 and b.returncode==0)
@@ -1092,14 +1060,12 @@ whole('a new item lands, and the pull request says its number',swap('B-80','size
 whole('on hold: it is yours, and can be tried again',{F('B-79'):base_['B-79'].replace('\n---\n','\nneeds_you: On hold\n---\n')},swap('B-79','status: open','status: done'),lambda r,o,l,q:r.returncode==0 and o==[] and 'labels[]=needs-you' in l and 'On hold' in l and 'biryani:recheck' in l)
 whole('its plan changed: back to Claude, with the reason',{'docs/plans/t.md':'other\n'},swap('B-79','status: open','status: done'),lambda r,o,l,q:r.returncode==0 and o==[] and 'the plan of B-79, was changed' in l and 'biryani:send-back' in l)
 def chat(name,do,want,then='',**k):
-    d=filed({'B-17':item('B-17'),'B-18':item('B-18')}); seed=''.join(f"mkdir -p $(dirname {p.relative_to(d)}); cat > {p.relative_to(d)} <<'X9'\n{p.read_text()}X9\n" for p in d.rglob('*.md'))
-    idea('chat: '+name,'git fetch -q origin; git reset -q --hard origin/main\n'+do,want,later=seed,**k)
-W="printf -- '---\\nid: new-rows\\ntitle: Rows\\nstatus: open\\nsize: S\\n%b---\\n' "
+    idea('chat: '+name,do,want,items={'B-17':item('B-17'),'B-18':item('B-18')},**k)
 chat('a new item, without a number',W+"'' > docs/backlog/new-rows.md",lambda r,l,q:r.returncode==0 and 'SAVED: ' in r.stdout and 'get their number' in r.stdout and 'id: new-rows' in q('git show HEAD:docs/backlog/new-rows.md'))
 chat('depends on nothing that exists',W+"'depends_on: B-55\\n' > docs/backlog/new-rows.md",refused("B-55, which doesn't exist"))
 chat('the table by hand',"echo x >> docs/BACKLOG.md",refused('written by a script'))
 chat('drops what another needs',"sed -i 's/^status: open/status: dropped/; s/^size/reason: no\\nsize/' docs/backlog/B-17.md; sed -i 's/^size/depends_on: B-17\\nsize/' docs/backlog/B-18.md",refused('Ask the user'))
-idea('chat: started before the project was converted',ROW,refused('one file per item'),later="mkdir -p docs/backlog; printf -- '---\\nid: B-17\\ntitle: Trips\\nstatus: open\\nsize: S\\n---\\n' > docs/backlog/B-17.md; echo '- B-17' > docs/backlog/ORDER.md; ")
+idea('chat: started before the project was converted',"sed -i 's/^| B-17.*/&\\n| B-18 | Rows | M | | ask | |/' docs/BACKLOG.md",refused('one file per item'),items=None,later=f"cp -r {filed(START,['B-17'])}/docs .;")
 
 # A hold counts as soon as its pull request is open (Scheddy B-79).
 DONE79=swap('B-79','status: open','status: done'); HOLD={F('B-79'):base_['B-79'].replace('\n---\n','\nneeds_you: On hold: may be replaced\n---\n')}
@@ -1204,7 +1170,7 @@ def scramble(seed):
             if any(x not in now for x in needs[i]): return seed,'depends on nothing',i
         o=[i for i in ids_(d) if st[i]=='open']
         if any(x in o and o.index(x)>o.index(i) for i in o for x in needs[i]): return seed,'order',o
-        if subprocess.run([ROOT+'/scripts/check-backlog.py','docs/BACKLOG.md'],cwd=d,capture_output=True).returncode: return seed,'format'
+        if subprocess.run([ROOT+'/tests/check_table.py','docs/BACKLOG.md'],cwd=d,capture_output=True).returncode: return seed,'format'
         if sh(f'{BK} tidy main',d)!=sh('git rev-parse main^{tree}',d): return seed,'not finished in one go'
     return seen
 if ONLY in 'scramble':
@@ -1213,22 +1179,20 @@ if ONLY in 'scramble':
     bad_ones=[x for x in out if not isinstance(x,dict)]; tell('scramble: nothing lost, doubled, too early or left hanging',not bad_ones,bad_ones[:5])
     total={k:sum(x[k] for x in out if isinstance(x,dict)) for k in('landed','refused','asked','new')}; tell(f'scramble: and it tested something {total}',min(total.values())>4,total)
 
-# tidy.sh: converting, going back, and repairing main.
-def tidy(name,want,setting='files',old=IDEA.replace('| S | | | |','| S | [Plan 1](plans/plan-1-x.md) | ask | |'),items=None,open_=[],wip=[],hook='',**env):
+# tidy.sh: converting, and repairing main.
+def tidy(name,want,old=IDEA.replace('| S | | | |','| S | [Plan 1](plans/plan-1-x.md) | ask | |'),items=None,open_=[],wip=[],hook='',**env):
     d=tempfile.mkdtemp(); f=filed(items) if items else Path(tempfile.mkdtemp())
     if not items: put_(f,{'docs/BACKLOG.md':old,'docs/plans/plan-1-x.md':'p\n'})
     sh(f'git init -q -b main; {IDENT} git add -A; git commit -qm base; git clone -q --bare . {d}/r.git',f)
     if hook: Path(d+'/r.git/hooks/pre-receive').write_text('#!/bin/sh\n'+hook); os.chmod(d+'/r.git/hooks/pre-receive',0o755)
-    res.append(run(f"echo '{json.dumps({'backlog':setting} if setting else {})}' > settings.json\n"+script('tidy'),'tidy: '+name,[('pulls?state=open',open_),('state=all&head',[]),('matching-refs',wip)],{'PROJECT_URL':d+'/r.git','GH_TOKEN':'t',**env},want=lambda r,o,l,t:want(r,o,git_in(d))))
+    res.append(run(script('tidy'),'tidy: '+name,[('pulls?state=open',open_),('state=all&head',[]),('matching-refs',wip)],{'PROJECT_URL':d+'/r.git','GH_TOKEN':'t',**env},want=lambda r,o,l,t:want(r,o,git_in(d))))
 still=lambda r,o,q:r.returncode==0 and o==[] and q('git log --format=%s main')=='base'
 tidy('converts',lambda r,o,q:r.returncode==0 and o==['sha='+q('git rev-parse main')] and 'title: Trips\nstatus: open\nsize: S\nplan: [Plan 1](plans/plan-1-x.md)\nfeedback: ask\n' in q('git show main:docs/backlog/B-17.md') and '| B-17 | Trips | S | [Plan 1](plans/plan-1-x.md) | ask | |' in q('git show main:docs/BACKLOG.md') and '- B-17' in q('git show main:docs/backlog/ORDER.md'))
-tidy('off: nothing happens',still,setting=None)
 tidy('waits for an open pull request',still,open_=[{'number':5,'draft':False,'head':{'ref':'auto/run-1'}}])
 tidy('waits for a half-built item',still,wip=[{'ref':'refs/heads/auto/run-9'}])
 tidy('a draft can wait, so it does not wait for that',lambda r,o,q:len(o)==1,open_=[{'number':5,'draft':True,'head':{'ref':'auto/idea-x'}}])
 tidy('paused',still,PAUSED='true')
 for n,x in(('the same ID twice',IDEA.replace('B-01','B-17')),('a cell too many',IDEA.replace('Trips','Tr | ips')),('no table',IDEA.replace('## Done','## Finished'))): tidy('will not convert '+n,lambda r,o,q:r.returncode==1 and '::error::' in r.stdout and q('git log --format=%s main')=='base',old=x)
-tidy('goes back to one table',lambda r,o,q:len(o)==1 and q('git ls-tree -r --name-only main')=='docs/BACKLOG.md' and 'script writes' not in q('git show main:docs/BACKLOG.md') and '| B-03 | B-03 title | S | | | |' in q('git show main:docs/BACKLOG.md'),setting=None,items={'B-02':item('B-02'),'B-03':item('B-03',depends_on='B-02')})
 tidy('all in order: nothing to do',still,items=one_)
 tidy('merged by hand: gets its number',lambda r,o,q:len(o)==1 and 'id: B-03' in q('git show main:docs/backlog/B-03.md') and '| B-03 |' in q('git show main:docs/BACKLOG.md'),items={**one_,'new-a':item('new-a')})
 tidy('merged by hand and broken: stops and says why',lambda r,o,q:r.returncode==1 and "B-77, which doesn't exist" in r.stdout,items={**one_,'B-03':item('B-03',depends_on='B-77')})

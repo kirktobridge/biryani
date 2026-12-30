@@ -3,12 +3,10 @@
 # whatever "setup" in .github/biryani.json installs.
 set -e
 if [[ "$MODE" == new || "$MODE" == triage ]]; then git switch -c "$BRANCH"; fi
-source "$BIRYANI/scripts/backlog-git.sh"
 # Work that already has a branch gets the newest main first. Claude may not run "git
-# merge" itself, so what clashes is left in the files for it to sort out. Rows next to
-# each other in the backlog don't clash.
+# merge" itself, so what clashes is left in the files for it to sort out.
 merge_main() {
-  backlog_git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+  git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
     merge --no-edit origin/main
 }
 clash=no

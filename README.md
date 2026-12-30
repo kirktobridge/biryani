@@ -63,8 +63,10 @@ Set them at the top for all projects, or under `projects` for one:
    the `checks` job in `pr.yml` to how your project is installed, tested and built. The
    first run adds the issue types and Biryani's part of CLAUDE.md.
 4. Create an issue label named `feedback`, so the feedback form works.
-5. Add your first items to `docs/BACKLOG.md`, merge it all to `main`, and start
-   **Build next backlog item** from the Actions tab.
+5. Merge it all to `main`. Then add your first items by talking an idea through in a chat, or
+   by hand as files in `docs/backlog/` ([the format](plugins/loop/skills/backlog/SKILL.md)). Start
+   **Build next backlog item** from the Actions tab. If you already have a `docs/BACKLOG.md` table in
+   Biryani's format, keep it and leave out both backlog files: the first run converts it.
 6. Here in Biryani, add the project to [policy.json](policy.json), and copy its two workflow
    files to `compat/v1/<project>/`. Release checks both before it moves `v1`.
 7. To have the timer start it, give it an `every` in `policy.json`, and give the timer's
@@ -80,7 +82,6 @@ What goes in `.github/biryani.json`:
 | `setup` | Commands that install what the project needs |
 | `commands` | Commands Claude may run by itself. Include your tests and, if you can, one that drives the app in a headless browser: the more it can check, the less is left for you |
 | `checks` | The commands that the `checks` job in `pr.yml` runs, after `setup`. If `main` changes before a pull request is merged, Biryani runs them again on both together. Keep the two the same |
-| `backlog` | `"files"` keeps one file per item in `docs/backlog/`, and a script writes `docs/BACKLOG.md` from them. The next run without open work converts it. Leave it out for one table, and take it out to go back |
 | `screens` | The file that lists the views to check in a browser. Biryani then keeps [the script that checks them](docs/HOW-IT-WORKS.md#checking-the-screens) in your project. Leave it out if you don't use that |
 | `always_block` | Changes the reviewer must never let through |
 | `review_criteria` | How the app has to look, one sentence each. A change that breaks one goes back, so only list what you can point at, such as "Buttons are a normal size for what they do" |
