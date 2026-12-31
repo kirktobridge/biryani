@@ -110,7 +110,9 @@ After that:
    up, Biryani probably replaces the owner's older Consultant project.
 4. **[The brain](BRAIN.md)**: share usage between projects. Only matters with two.
 
-Then put the map online with GitHub Pages, so it opens with a link and updates after a merge.
+**A website for the docs and the map**, asked for by the owner on 2026-12-31: built, not online yet. It
+updates after a merge, and a page that is newer than the current release says so. Left: its own
+address, switching on Pages, and pointing the README at it.
 
 Parked: a [private live view](BRAIN.md), and a daily check-in that books feedback time.
 

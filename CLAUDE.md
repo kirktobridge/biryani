@@ -30,6 +30,8 @@ changing anything:
 - `compat/v1/`: the workflow files that projects on `v1` use. `check-workflows.py` compares
   them with a new version, in the tests and in `release.sh`
 - `docs/map/`: the map. `map.js` is what it says, the rest is how it looks and moves
+- `site/`: turns the README, `docs/` and the map into a website, with `site.yml`. A new doc shows up
+  by itself. `python3 tests/test_site.py` tests it, and needs `site/requirements.txt`
 - `policy.json`: limits, read live from `main` by every project
 
 ## Checks
