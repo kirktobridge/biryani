@@ -19,7 +19,7 @@ import subprocess
 import sys
 
 # Everything is machinery except this, so that something new counts from its first day.
-IGNORE = ("docs/", "tests/", "compat/", ".claude/", "README.md", "CLAUDE.md")
+IGNORE = ("docs/", "tests/", "compat/", ".claude/", "README.md", "CLAUDE.md", "NOT-SEEN-YET.md")
 MAP = ("docs/map/map.js", "docs/map/status.js")
 # What each stamp is about, and which files "updated" has to have changed.
 ABOUT = {

@@ -1,8 +1,7 @@
 // How the map looks: words for the key, shapes, and arrows. No clicking here (app.js), so
 // export.js can use it too.
 const STATUS = {
-  working: "Working, seen for real",
-  built: "Built, not seen for real yet",
+  built: "Built",
   planned: "Planned",
   you: "You",
 };
@@ -53,8 +52,7 @@ const icon = (x, y, k) => {
   const c = `var(--${k}-i)`;
   return (
     {
-      working: `<circle cx="${x}" cy="${y}" r="7" fill="${c}"/><path d="M${x - 3} ${y}l2.2 2.3 4-4.6" fill="none" stroke="var(--bg)" stroke-width="1.8"/>`,
-      built: `<circle cx="${x}" cy="${y}" r="6" fill="none" stroke="${c}" stroke-width="1.8"/><path d="M${x} ${y - 6}a6 6 0 0 1 0 12z" fill="${c}"/>`,
+      built: `<circle cx="${x}" cy="${y}" r="7" fill="${c}"/><path d="M${x - 3} ${y}l2.2 2.3 4-4.6" fill="none" stroke="var(--bg)" stroke-width="1.8"/>`,
       planned: `<circle cx="${x}" cy="${y}" r="6" fill="none" stroke="${c}" stroke-width="1.8" stroke-dasharray="2.6 2.1"/>`,
       you: `<circle cx="${x}" cy="${y - 3}" r="3.2" fill="${c}"/><path d="M${x - 6} ${y + 6.5}a6 6 0 0 1 12 0z" fill="${c}"/>`,
       claude: `<path d="M${x} ${y - 7}V${y + 7}M${x - 6} ${y - 3.5}L${x + 6} ${y + 3.5}M${x + 6} ${y - 3.5}L${x - 6} ${y + 3.5}" stroke="${c}" stroke-width="2.2" stroke-linecap="round"/>`,

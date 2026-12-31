@@ -1388,7 +1388,7 @@ def mapped(name,commits,want,command=None,loose=(),behind='true'):
 A=('feat: a',['scripts/a.sh']); NODOCS='\nDocs: no change, no page mentions it'; WHY='docs: look\n\nMap: no change, only the wording of a log'+NODOCS; UP='feat: a\n\nMap: updated, a step for saving'+NODOCS
 passes=lambda c,s:c==0; asks=lambda *n:lambda c,s:c==1 and all(x in s for x in n); blocks=lambda *n:lambda c,s:c==2 and all(x in s for x in n)
 mapped('machinery without a stamp',[A],asks('scripts/a.sh','SKILL.md'))
-mapped('docs and tests need none',[('docs: b',['docs/B.md','tests/t.py','README.md','CLAUDE.md','.claude/x'])],lambda c,s:c==0 and 'Nothing here' in s)
+mapped('docs and tests need none',[('docs: b',['docs/B.md','tests/t.py','README.md','CLAUDE.md','NOT-SEEN-YET.md','.claude/x'])],lambda c,s:c==0 and 'Nothing here' in s)
 mapped('a new folder counts by itself',[('feat: c',['brain/new.py'])],asks('brain/new.py'))
 mapped('CLAUDE.md for projects counts',[('feat: c',['synced/CLAUDE.md'])],asks('synced/CLAUDE.md'))
 mapped('a reason is enough, and is shown',[A,(WHY,[])],lambda c,s:c==0 and s.strip()=='Map: no change, only the wording of a log'+NODOCS)

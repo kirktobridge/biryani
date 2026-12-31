@@ -1,27 +1,28 @@
 // How far each box is. The one place for it.
-//   working = seen for real | built = not seen for real yet | planned | you
+//   built | planned | you
+// What is built but was never seen working for real is in NOT-SEEN-YET.md, not on the map.
 // After a change, run: node docs/map/export.js
 const S = {
   "ideas": "you",
   "interview": "built",
-  "idea-check": "working",
-  "backlog": "working",
-  "nas": "working",
-  "pick": "working",
-  "usage": "working",
-  "wait": "working",
-  "build": "working",
-  "save": "working",
-  "review": "working",
-  "merge": "working",
-  "next": "working",
+  "idea-check": "built",
+  "backlog": "built",
+  "nas": "built",
+  "pick": "built",
+  "usage": "built",
+  "wait": "built",
+  "build": "built",
+  "save": "built",
+  "review": "built",
+  "merge": "built",
+  "next": "built",
   "stuck": "built",
-  "site": "working",
-  "uat": "working",
+  "site": "built",
+  "uat": "built",
   "ready": "built",
   "playtest": "built",
   "checkin": "planned",
   "comments": "you",
-  "release": "working",
-  "update": "working"
+  "release": "built",
+  "update": "built"
 };

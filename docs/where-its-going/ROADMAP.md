@@ -1,6 +1,6 @@
 # Roadmap
 
-As of 2026-12-29. Update this when something is proven, decided or finished.
+As of 2026-12-29. Update this when something is decided or finished.
 
 ## The goal
 
@@ -8,72 +8,11 @@ Claude works through project backlogs by itself on the owner's subscription, wit
 slamming his usage. He does ideas, feedback and product vision. Biryani is the part
 every project shares. [Scheddy](https://github.com/kirktobridge/scheddy) is the first.
 
-## Seen working for real
-
-Picking and building items, reviews that ask for changes, fixing them, merging, runs
-starting the next run, saving and resuming unfinished work, retrying after a failure,
-updating the live site, sorting feedback into the backlog, questions before building,
-a UAT from start to finish, releasing `v1` with the button, Scheddy updating itself
-from it, an idea talked through in a chat and merged by itself
-([Scheddy #107](https://github.com/kirktobridge/scheddy/pull/107)), and the shared timer: the home server fetching it from `v1` and starting Scheddy
-as often as `every` in `policy.json` says.
-
-Since 2026-12-29: landing only what was tested with the newest `main`
-([Scheddy #153](https://github.com/kirktobridge/scheddy/pull/153)), Claude fixing a check with its log
-in hand ([#159](https://github.com/kirktobridge/scheddy/pull/159)), Scheddy's 119 items converted to one
-file each, and the first one finished that way ([#160](https://github.com/kirktobridge/scheddy/pull/160)). New items getting
-their number when they land ([#178](https://github.com/kirktobridge/scheddy/pull/178),
-[#181](https://github.com/kirktobridge/scheddy/pull/181)), the page tidied up after a merge by hand, waiting at the usage
-limit and going on after it reset, and the home server reading usage for free.
-
-## Built, not seen for real
-
-- Ticking **Start** on a playtest, its Q&A, and building pausing until it's closed
-- The extra start by the home server once there is room again
-- Skipping a turn when usage can't be read, and telling the owner the second time
-- Stopping to ask for help after repeated failures
-- The feedback form
-- Talking feedback through: the links in UATs and question issues, the chat that starts from the
-  issue, and the script that marks it as sorted and closes it. He did this by hand once, on
-  [Scheddy #167](https://github.com/kirktobridge/scheddy/issues/167). Whether a chat is allowed to
-  label and close an issue only shows the first time
-- Saving a chat's backlog change with a script, the check on its branch name, the search for
-  changes that never got a pull request, and holding one back as a draft
-- Saving sorted feedback with a script, and sorting it again if nothing was saved. Two answers and
-  a bug report got lost before that ([Scheddy #109](https://github.com/kirktobridge/scheddy/issues/109),
-  [#120](https://github.com/kirktobridge/scheddy/issues/120))
-- Checking again when `main` moved before a merge. Tested with a real git repo that stands in for
-  GitHub, four changes at a time
-- What happens when two backlog changes meet: the same item changed twice, or one put on hold
-  while it's being built
-- Comparing new items with what landed since the review, a chat's hold counting before it's merged,
-  and telling the builder that a plan is older than what it depends on. Only the scripts around it
-  are tested, not how well Claude recognizes the same idea
-- Chats looking for earlier answers, for open work that an idea would undo, and for what the loop
-  isn't allowed to do
-- A separate look at the pictures that only says which criteria are broken, a script that decides what
-  goes back, and measuring what is cut off, overlaps or can't be reached. Tried on past changes: it
-  caught the stray box, the huge button and the wide panels, and sent back 1 in 12 of what he liked
-- Opening the same list of screens in both versions, the builder comparing them before it opens the
-  pull request, the score of the reviews, and the warning when screen code changed but no picture did.
-  Tried on nine past changes: see [VISUAL-REVIEW.md](VISUAL-REVIEW.md#the-first-release-tried-on-past-changes)
-- Going back with the Release button, and Release refusing a version that doesn't fit
-- The one issue when a project is behind
-- Claude being started on a pull request that has no stamp for [the map](../map) or the docs. The hook that
-  stops a push was seen working on 2026-12-29
-- Sorting out a clash with `main`: a script now merges `main` before Claude starts. Before
-  that Claude was told to, but wasn't allowed to, so every clash ended up with the owner
-  ([Scheddy #76](https://github.com/kirktobridge/scheddy/pull/76))
-
-Tried on GitHub on 2026-12-28 with throwaway labels and branches: going back and forward
-again with the release script, and GitHub refusing to start a run for each mismatch that
-Release looks for.
-
 ## Next, in order
 
 **A backlog that can't collide**, OK'd by the owner on 2026-12-29: done. All five steps are out:
 landing only what was tested together, one file per item, Scheddy converted, comparing ideas by
-meaning, and the code for merging tables removed. What hasn't come up for real yet is listed above.
+meaning, and the code for merging tables removed. What hasn't come up for real yet is in [NOT-SEEN-YET.md](../../NOT-SEEN-YET.md).
 
 His choices: a chat refuses to drop what another item needs, and with nobody there the other item
 gets a question. His order comes first, then bugs, then what unblocks the most, then small before
@@ -88,7 +27,7 @@ it, then less usage, then speed:
    each, it opens all of them. In Scheddy's last eight versions about 50 pictures changed each time, and about 20 after grouping.
 3. `review_criteria` per project: what the owner notices, such as sizes, contrast and stray boxes. What
    looks off at first glance goes back, with the picture, what's wrong and what good looks like.
-   Built, see above.
+   Built.
 4. Replayed on 2026-12-30, on what he found himself. The huge button: caught. The stray box and the
    uneven panels: noticed, but let pass as minor. Green windows he liked: passed, no false alarm.
    The review after that asks for a yes or no per criterion. With all six criteria it sent back every
@@ -112,8 +51,7 @@ After that:
 
 **A website for the docs and the map**, asked for by the owner on 2026-12-31: online since then. It
 updates after a merge, and a page that is newer than the current release says so. The
-docs are grouped by what a reader needs, after [Diátaxis](https://diataxis.fr/). The rebuild after a
-Release hasn't been seen yet. Starlight was considered and can wait until there
+docs are grouped by what a reader needs, after [Diátaxis](https://diataxis.fr/). Starlight was considered and can wait until there
 are 15 to 20 pages, or a need for search.
 
 Parked: a [private live view](BRAIN.md), and a daily check-in that books feedback time.
@@ -164,6 +102,8 @@ Parked: a [private live view](BRAIN.md), and a daily check-in that books feedbac
   round so far. Keeping the builder's whole conversation would put it in public and cost more to reread.
 - **The loop never edits workflow files.** That would take a stronger key. It opens one
   issue instead.
+- **The docs and the map only say what is built or planned.** What nobody has seen working yet is our own
+  list, [NOT-SEEN-YET.md](../../NOT-SEEN-YET.md). Before, three places kept track of it, and they got behind.
 - **Claude judges whether the map and the docs are still right, scripts only ask.** Checks on what they say
   would need upkeep themselves. A review leaves a stamp for each, with a reason, in the commit, a hook
   asks for it before a push, and GitHub checks again. Everything counts as machinery except a
