@@ -356,6 +356,8 @@ jobs:
             comment is still open. Feedback.md can be empty if they only ticked boxes.
             In a UAT, "Not right" is a problem to fix, even without a comment: look at
             what the case asked to work out what is off. "Good" needs nothing.
+            A comment that ends with "biryani:talked" is from a chat they had about this. What it
+            settles is saved already, so sort only the rest, and say so in your reply.
 
             The app may have changed since that message was written. Check each ticked
             point against the code and the backlog: skip what is done or no longer

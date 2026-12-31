@@ -33,7 +33,7 @@ uat:['process','UAT',"one feature,\n'ask me' items"],
 ready:['doc','Ready to playtest','waits, costs nothing','An issue with one Start box. It appears once, when nothing is left to build. It never goes out of date. Close it without starting to skip the round.','scripts/playtest-state.sh'],
 playtest:['process','Playtest','whole app, Q&A,\nbuilding pauses'],
 checkin:['process','Daily check-in','books calendar time','Planned, not built. It would book time in your calendar for feedback.','docs/ROADMAP.md'],
-comments:['io','You comment\nand close','the issue','Closing the issue means you are done. Ticks and comments both count as answers. Only you and people with access are listened to, because the project is public.','scripts/decide.sh'],
+comments:['io','You comment\nand close','the issue','Closing the issue means you are done. Ticks and comments both count as answers. If something needs back and forth, a link in the issue opens a chat, and that closes the issue for you. Only you and people with access are listened to, because the project is public.','scripts/decide.sh'],
 release:['process','Release button','tests, moves v1'],
 update:['process','Self-update','before each run']};
 const SK='plugins/loop/skills/',D='scripts/decide.sh';
@@ -47,7 +47,7 @@ versions:{title:'Biryani versions',intro:'How a change to Biryani reaches your p
 feedback:{title:'Feedback',intro:"You judge what a machine can't. A UAT asks if one feature was built right. A playtest asks what the whole app should become."},
 interview:{up:'intake',title:'Interview',intro:'A live chat that asks just enough questions for someone to build your idea without guessing.',file:SK+'interview/SKILL.md',
  nodes:{
- idea:[0,0,'io','Your idea','in any shape','you','Open an issue with "Talk through an idea". That starts a chat with Claude, filled in and ready.'],
+ idea:[0,0,'io','Your idea','in any shape','you','Open an issue with "Talk through an idea". That starts a chat with Claude, filled in and ready. The links in a UAT or a question issue do the same for your feedback.'],
  read:[1,0,'process','Read first','code and backlog','claude','Claude looks up facts itself, and checks whether the idea is already planned, shipped or dropped. It also looks for answers you gave before, and tells you if the loop is about to build something your idea would replace.'],
  clear:[2,0,'if','One clear\nthing?','','claude','If there is nothing to decide, it skips the questions.'],
  ask:[2,1,'process','Ask a round','up to 4 questions','claude','Each question comes with a recommended answer. It starts from real life, and looks for the example that would break a rule. Say "you decide" to stop the questions.'],
@@ -84,7 +84,7 @@ backlog:{up:'intake',title:'Backlog',intro:'One file per item, in docs/backlog/.
  x:to(3,0,'Claude does one step'),
  done:[3,1,'store','Done table','with the date','claude','Finished rows get a date. Dropped rows get a reason. Whatever needed a dropped row gets a question for you.'],
  ask:[2,1,'doc','"Questions before\nI build"','','script','This issue opens as soon as the question lands in the backlog.','scripts/ask-user.sh'],
- ans:[1,1,'io','You answer','tick or comment','you','Close the issue when you are done.'],
+ ans:[1,1,'io','You answer','tick, comment or chat','you','Close the issue when you are done. Or tap "Talk it through" in it: the chat saves your answer and closes the issue.'],
  file:[0,1,'process','File the answer','','claude','Claude puts your answer in the title or plan, and clears the question.']
  },go:{x:'build'},
  edges:['open.r>top.l','top.r>q.l','q.r>x.l|no','x.b>done.t','q.b>ask.t|yes','ask.l>ans.r','ans.l>file.r','file.t>open.b']},
@@ -195,10 +195,11 @@ uat:{up:'feedback',title:'UAT',intro:'A UAT is a short list of things to try on 
  j:[2,0,'if','Could a machine\njudge it?','','claude','The reviewer sends such cases back.','.github/workflows/review.yml'],
  i:[2,1,'doc','UAT issue','after the merge','script','It opens as soon as the feature is merged.','scripts/uat-issue.sh'],
  t:[1,1,'io','You tick\nand close','Good, or Not right','you','Skipping is fine. Nothing waits for it.'],
+ talk:[2,2,'process','Talk it through','a chat, if you want','claude','A link under each case, and one for the whole UAT. The chat reads your ticks, saves what you agree on, and a script closes the issue, so the same feedback is not sorted twice. Cases you want to judge later keep it open.',SK+'interview/SKILL.md'],
  g:[0,1,'if','All good, no\ncomment?','','script','Then there is nothing to sort, and no Claude is used.',D],
  d:[0,2,'end','Done','','script','Nothing else happens.'],x:to(1,2,'Idea check')
  },go:{x:'idea-check'},
- edges:['w.r>f.l','f.b>w.b@r.52|no','f.r>j.l|yes','j.t>w.t@r-.55|yes','j.b>i.t|no','i.l>t.r','t.l>g.r','g.b>d.t|yes','g.b+45>x.t@r1.52|no']},
+ edges:['w.r>f.l','f.b>w.b@r.52|no','f.r>j.l|yes','j.t>w.t@r-.55|yes','j.b>i.t|no','i.l>t.r','i.b>talk.t|or','talk.l>x.r','t.l>g.r','g.b>d.t|yes','g.b+45>x.t@r1.52|no']},
 playtest:{up:'feedback',title:'Playtest',intro:'You roam the whole app while it holds still, with a short Q&A for the decisions only you can make.',file:'scripts/playtest-state.sh',
  nodes:{
  o:[0,0,'doc','Ready to playtest','','script','It waits as long as you like and costs nothing.'],

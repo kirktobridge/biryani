@@ -260,6 +260,16 @@ def ask(name,after,want,uat=UAT): res.append(run(AK,name,[('commits/M',{'parents
 shipped20='## Open\n\n| B-32 | Small fix | S | | | |\n\n## Done\n\n| B-20 | Rituals | | ✅ 2026-12-28 |\n'
 def uatbody(b): return '### 1. It nudges, not nags\n\n**Do:** Open the app.\n\n**Judge:** Does it feel kind?\n\n- [ ] Good\n- [ ] Not right\n' in b and 'Only you' not in b and 'is 1 thing' in b and '**Claude checked:** the counting.' in b and 'o.github.io/r/' in b
 ask('opens a UAT for a shipped ask item',shipped20,lambda r,o,l,t:r.returncode==0 and l.count('title=UAT: Rituals')==1 and l.count('title=')==1 and 'lock' in l and uatbody(open(t+'/ask.md').read()))
+# The links that open a chat. They need the issue's number, so they are added once it exists.
+from urllib.parse import unquote
+import re
+def links(b): return [(n,unquote(u)) for n,u in re.findall(r'\[([^]]+)\]\((https://claude\.ai/code\?[^)\s]*)\)',b)]
+def talks(b,*parts):
+    x=links(b); return len(x)==len(parts) and all(f'Talk my feedback on {p}issue #99 in o/r through' in u and 'repositories=o/r,kirktobridge/biryani&prompt=' in u and 'auto/idea- branch' in u and u.endswith('What I noticed: ') for p,(_,u) in zip(parts,x))
+ask('talk: a link for each case, and one for the whole UAT',shipped20,lambda r,o,l,t:'-X PATCH repos/o/r/issues/99' in l and talks(open(t+'/ask.md').read(),'case 1 of ','case 2 of ',''),uat=UAT+'\n## 2. It fits\n**Do:** Look.\n**Judge:** Does it?\n')
+askq=lambda name,want: ask(name,B4.replace('| Q? |','| Which one? Options: red; blue |').replace('| S | | | |','| S | | | Now? |'),want)
+askq('talk: a link for each question, and one for all',lambda r,o,l,t:r.returncode==0 and 'title=Questions before I build' in l and '- [ ] red\n- [ ] blue\n' in open(t+'/questions.md').read() and talks(open(t+'/questions.md').read(),'B-32 in ','B-19 in ',''))
+res.append(run('echo "## 1. A" | $BIRYANI/scripts/uat-issue.sh','talk: no links without a number',[],{'ID':'B-20','TITLE':'x','PR':'5','OWNER':'o'},want=lambda r,o,l,t:r.returncode==0 and 'claude.ai' not in r.stdout and 'Comment with whatever you noticed. For a "Not right"' in r.stdout))
 ask('no UAT file: warns, opens nothing',shipped20,lambda r,o,l,t:r.returncode==0 and 'title=' not in l and '::warning::' in r.stdout,uat=None)
 ask('no ask for blank item','## Open\n\n## Done\n\n| B-32 | Small fix | | ✅ 2026-12-28 |\n',lambda r,o,l,t:r.returncode==0 and 'title=' not in l)
 ask('no ask when dropped','## Done\n\n| B-20 | Rituals | | ✂️ no |\n',lambda r,o,l,t:r.returncode==0 and 'title=' not in l)
@@ -438,6 +448,19 @@ sorts=lambda r,o,l,t:o[0]=='mode=triage'
 closed_uat('UAT all good: nothing to sort',nothing,'- [x] Good','- [ ] Not right')
 closed_uat('UAT ignored: nothing to sort',nothing,'- [ ] Good','- [ ] Not right')
 closed_uat('UAT not right, no comment: sorted',sorts,'- [ ] Good','- [x] Not right')
+# What a chat has settled doesn't start Claude again. The rest still does.
+def talked(p): return me(f'**From a chat with Claude:**\n\n- Fixed\n\n<!-- biryani:talked {p} -->')
+TWO=['- [ ] Good','- [x] Not right','','### 2. B','','%s Good','%s Not right']
+two=lambda good:[x%('- [x]' if ('Not' in x)!=good else '- [ ]') if '%s' in x else x for x in TWO]
+closed_uat('talk: the settled case is not sorted again',nothing,*two(True),com=[talked('1')])
+closed_uat('talk: another case is still sorted',sorts,*two(False),com=[talked('1')])
+closed_uat('talk: two chats, both cases',nothing,*two(False),com=[talked('1'),talked('2')])
+closed_uat('talk: everything settled',nothing,*two(False),com=[talked('all')])
+closed_uat('talk: a later comment is still sorted',lambda r,o,l,t:sorts(r,o,l,t) and 'biryani:talked' in open(t+'/feedback.md').read(),*two(True),com=[talked('all'),me('one more thing')])
+closed_uat('talk: a stranger settles nothing',sorts,*two(True),com=[{**talked('all'),'author_association':'NONE'}])
+QS={'user':bot,'author_association':'NONE','body':'**B-12: A**\n\nQ?\n\n- [x] red\n\n[Talk this one through](https://claude.ai/code?x)\n\n**B-13: B**\n\nQ?\n\n- [%s] now\n'}
+for tick,want in((' ',nothing),('x',sorts)): pick('talk: a settled question, the other '+('answered' if tick=='x' else 'left'),want,issues=I('closed',TRYS+['question']),one={**QS,'body':QS['body']%tick},com=[talked('B-12')])
+pick('talk: the links stay out of what Claude reads',lambda r,o,l,t:sorts(r,o,l,t) and 'claude.ai' not in open(t+'/question.md').read(),issues=I('closed',TRYS+['question']),one={**QS,'body':QS['body']%'x'})
 closed_uat('UAT good, with a comment: sorted',sorts,'- [x] Good','- [ ] Not right',com=[me('but slow')])
 pick('older Start text is brought up to date',lambda r,o,l,t:builds(r,o,l,t) and 'title=Ready to playtest' in l,issues=G(ready(False).replace('There is no rush','Old words')))
 # check-uat.sh, in a real repo.
@@ -832,6 +855,9 @@ def score(name,comments,*rows): res.append(run(script('score'),'score: '+name,[(
 score('counts reviews, rounds and what was missed, per week',[C(5,'2026-12-27',BACK+'x\n\n<!-- biryani:looks -->\n'),C(5,'2026-12-28','### Review: passed\n\nx'),C(6,'2026-12-29',BACK+'x'),C(6,'2026-12-29',BACK+'main moved\n\n<!-- biryani:send-back s -->'),C(6,'2026-12-29',BACK+'The rest was not reviewed yet, because the UAT is not ready'),C(8,'2026-12-30',SORT,'claude[bot]')],
     '| 2026-12-21 | 1 | 1 | 0 | 0 | 0 |','| 2026-12-28 | 2 | 0 | 1 | 1 | 1 |','- B-17: huge (looks, from #8)')
 score('only what the loop posted itself',[C(5,'2026-12-27','### Review: passed\n\nx','evil'),C(8,'2026-12-30',SORT,'evil'),C(5,'2026-12-27','### Review: passed','claude[bot]')],'No reviews to count yet.')
+TALK=SORT.replace('biryani:sorted 7','biryani:talked all')
+score('what a chat marked, under the name of the owner',[{**C(8,'2026-12-30',TALK,'o'),'author_association':'OWNER'}],'| 2026-12-28 | 0 | 0 | 0 | 1 | 1 |')
+score('a stranger marks nothing',[{**C(8,'2026-12-30',TALK,'evil'),'author_association':'NONE'}],'No reviews to count yet.')
 score('nothing yet',[],'No reviews to count yet.')
 
 # ---- A project with one file per item ----
@@ -938,6 +964,34 @@ triage('sorted: no pull request text yet',ROW+'rm .feedback/pull-request.md',uns
 triage('sorted: only on its own branch',ROW,unsaved('only works on the branch'),branch='auto/run-77')
 triage('sorted: a refused push is not saved',ROW+'git remote set-url origin /nowhere',lambda r,l,q:r.returncode==1 and 'refused the push' in r.stderr and not said(l) and 'title=' not in l)
 triage('sorted: again finds the pull request',ROW+'$BIRYANI/scripts/save-triage.sh > /dev/null; : > $LOG',lambda r,l,q:r.returncode==0 and 'SAVED: https://x/1' in r.stdout and 'title=' not in l and said(l),prs=[{'html_url':'https://x/1'}])
+
+# ---- finish-talk.sh: the end of a chat about a UAT or a question issue ----
+UATI={'user':{'login':'github-actions[bot]'},'labels':[{'name':'playtest'},{'name':'one-item'}],'body':'### 1. A\r\n\r\n- [ ] Good\r\n\r\n### 2. B\r\n'}
+PULL={'head':{'ref':'auto/idea-rows'},'state':'open','merged_at':None}
+LINK='https://github.com/o/r/pull/5'
+def finish(name,args,want,do='',issue=UATI,pull=PULL,com=[]):
+    d=tempfile.mkdtemp(); Path(d+'/n').write_text('- The button gets smaller\n'); Path(d+'/m').write_text('none\n')
+    sh(f"git init -q -b main w; cd w; {IDENT} mkdir -p src; cp -r {filed(START,['B-17'],['plans/plan-1-x.md'])}/docs .; echo 1 > src/a; git add -A; git commit -qm base; git update-ref refs/remotes/origin/main HEAD; git remote add origin https://github.com/o/r.git",d)
+    res.append(run(f'cd {d}/w; {do}\n$BIRYANI/scripts/finish-talk.sh {args}','talk: '+name,[('issues/8/comments',com),('issues/8',issue),('pulls/5',pull)],want=lambda r,o,l,t:want(r,l)))
+closes=lambda l:-1<l.find('issues/8/comments -f')<l.find('labels[]=triaged')<l.find('state=closed')
+finish('says it, marks it, then closes it',f'8 all {LINK} ../n ../m',lambda r,l:r.returncode==0 and 'DONE:' in r.stdout and closes(l) and f'body=**From a chat with Claude:**\n\n- The button gets smaller\n\nSaved in {LINK}.\n\n<!-- biryani:talked all -->' in l)
+finish('from a folder inside the project, number with #',f"'#8' all {LINK} ../../n ../../m",lambda r,l:closes(l),do='cd src')
+finish('a merged pull request is fine too',f'8 all {LINK} ../n ../m',lambda r,l:closes(l),pull={**PULL,'state':'closed','merged_at':'x'})
+finish('nothing had to change','8 all nothing ../n ../m',lambda r,l:closes(l) and 'Nothing in the backlog had to change.' in l)
+finish('only one case: stays open',f'8 1 {LINK} ../n ../m',lambda r,l:r.returncode==0 and 'biryani:talked 1 -->' in l and 'This settles 1.' in l and 'triaged' not in l and 'state=closed' not in l)
+finish('what the review should have caught',f'8 all {LINK} ../n ../m',lambda r,l:closes(l) and '- B-17: huge <!-- biryani:missed B-17 looks -->' in l,do="echo 'B-17 | looks | huge' > ../m")
+finish('again: not said twice',f'8 all {LINK} ../n ../m',lambda r,l:r.returncode==0 and 'comments -f' not in l and 'state=closed' in l,com=[me(f'**From a chat with Claude:**\r\n\r\n- The button gets smaller\r\n\r\nSaved in {LINK}.\r\n\r\n<!-- biryani:talked all -->')])
+def unfinished(word): return lambda r,l:r.returncode==1 and 'NOT FINISHED' in r.stderr and word in r.stderr and 'DONE' not in r.stdout and not any(x in l for x in('comments -f','triaged','state=closed'))
+finish('a change that was never saved','8 all nothing ../n ../m',unfinished('B-17.md'),do=T17%'Trips!')
+finish('a new item that was never saved','8 all nothing ../../n ../../m',unfinished('new-rows.md'),do=ROW+'cd src')
+finish('closed without merging is not saved',f'8 all {LINK} ../n ../m',unfinished('closed without merging'),pull={**PULL,'state':'closed'})
+finish('a branch the loop does not pick up',f'8 all {LINK} ../n ../m',unfinished('save-idea.sh'),pull={**PULL,'head':{'ref':'claude/x'}})
+finish('a pull request somewhere else','8 all https://github.com/o/other/pull/5 ../n ../m',unfinished('pull request of o/r'))
+finish('a case that is not there',f'8 1,3 {LINK} ../n ../m',unfinished('no part 3'))
+finish('parts in words',f'8 "case one" {LINK} ../n ../m',unfinished('which parts'))
+finish('some other issue',f'8 all {LINK} ../n ../m',unfinished("isn't a UAT"),issue={**UATI,'labels':[{'name':'playtest'}]})
+finish('no note',f'8 all {LINK} ../x ../m',unfinished('write what came'))
+finish('a missed line in another format',f'8 all {LINK} ../n ../m',unfinished('ugly'),do='echo ugly > ../m')
 
 # ---- land.sh and recheck.sh, in a real repo that stands in for GitHub ----
 ABC={'B-01':item('B-01',title='a'),'B-02':item('B-02',title='b'),'B-03':item('B-03',title='c')}; retitle=lambda i,t:f"sed -i 's/^title: .*/title: {t}/' docs/backlog/{i}.md"

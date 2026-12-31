@@ -46,6 +46,11 @@ again after a skipped turn, a failure or a cancelled run. How often it does is `
 - **UAT issues** appear when an item marked `ask` in the backlog's Feedback column
   ships. Each has one to five short cases about that one feature: do this, then judge
   that. Tick **Good** or **Not right**, comment if you like, and close it.
+- **Talk feedback through** when a tick or a comment isn't enough. In a UAT there is a link under
+  each case and one for the whole issue, and "Questions before I build" has the same. It opens a
+  chat that knows which one you mean and reads your ticks. Once you agree, it saves the change,
+  leaves a note and closes the issue. Want to judge the other cases later? Then it stays open,
+  and when you close it only the rest is sorted.
 - **"Ready to playtest"** appears when nothing is left to build. It has a **Start**
   box and no list, so it can wait as long as you like without costing anything or
   going out of date. Close it without starting to skip the round.
@@ -88,7 +93,9 @@ write gets lost.
 |---|---|
 | Close a UAT with everything Good and no comment | Nothing. It's done |
 | Close a UAT with a "Not right" or a comment | It's sorted into the backlog and built |
-| The same, then tick Start | It's sorted first, then the Q&A takes it into account |
+| Talk a UAT through in a chat | The chat saves it and closes the UAT. The loop doesn't sort it again |
+| Talk about one case, and close the UAT yourself later | Only the other cases and new comments are sorted |
+| Close a UAT with a "Not right", then tick Start | It's sorted first, then the Q&A takes it into account |
 | Tick Start with UATs still open | The playtest links to them. They stay open and optional |
 | Close a UAT during a playtest | It's sorted after you close the playtest |
 | Tick Start while something is being built | That finishes first, and nothing new starts |
@@ -181,6 +188,9 @@ that:
 - **To hold a change back**, make its pull request a draft. When you mark it as ready, the
   next run has it reviewed.
 - What a chat never sent to GitHub, nothing can find.
+- **After a chat about a UAT or a question**, [finish-talk.sh](../scripts/finish-talk.sh) comments,
+  adds the `triaged` label and closes the issue. It first checks that the pull request is really
+  there. If it isn't, the issue stays open and your feedback still counts.
 
 ## One file per item
 
@@ -262,8 +272,8 @@ the run, not from what Claude says.
 
 **The score.** [score.sh](../scripts/score.sh) counts per week how many changes were reviewed, how many were
 sent back for looks or for something else, and what you found after a review had passed it. For that
-last part, sorting your feedback marks what a review should have caught, and you can see it in the
-reply. It's in the summary of each run that sorts feedback. No file to maintain, and no Claude.
+last part, sorting your feedback marks what a review should have caught, and so does a chat about a
+UAT. You can see it in the reply. It's in the summary of each run that sorts feedback. No file to maintain, and no Claude.
 
 A fresh Claude does the fixing, so what it needs is written down: the reviewer says where and what
 good would look like, the builder explains unusual choices in a `Looks:` line in the commit message, and
