@@ -111,8 +111,10 @@ After that:
 4. **[The brain](BRAIN.md)**: share usage between projects. Only matters with two.
 
 **A website for the docs and the map**, asked for by the owner on 2026-12-31: built, not online yet. It
-updates after a merge, and a page that is newer than the current release says so. Left: its own
-address, switching on Pages, and pointing the README at it.
+updates after a merge, and a page that is newer than the current release says so. It
+goes to `kirktobridge.github.io/biryani` once Pages is switched on. After that: group the docs by what
+a reader needs ([Diátaxis](https://diataxis.fr/)). Starlight was considered and can wait until there
+are 15 to 20 pages, or a need for search.
 
 Parked: a [private live view](BRAIN.md), and a daily check-in that books feedback time.
 

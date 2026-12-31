@@ -143,13 +143,14 @@ def build(root, out):
             here = other == source
             items.append(f'<li><a href="{html.escape(between(page, address(other)))}"'
                          f'{" aria-current=page" if here else ""}>{html.escape(label)}</a>')
-            if here:
-                items.append("<ul>" + "".join(f'<li><a href="#{slug}">{html.escape(text)}</a></li>'
-                                              for level, slug, text in headings if level == 2) + "</ul>")
             items.append("</li>")
+        contents = "".join(f'<li><a href="#{slug}">{html.escape(text)}</a></li>'
+                           for level, slug, text in headings if level == 2)
+        if contents:
+            contents = f'<nav class="toc" aria-label="On this page"><b>On this page</b><ul>{contents}</ul></nav>'
         body = LINK.sub(lambda m: f'{m[1]}="{convert(source, m[1], m[2])}"', body)
         parts = {"title": html.escape(name if source == "README.md" else name + " · Biryani"),
-                 "home": html.escape(between(page, "index.html")), "menu": "".join(items),
+                 "home": html.escape(between(page, "index.html")), "menu": "".join(items), "contents": contents,
                  "release": f"Projects use {release}" if release else "",
                  "notice": f'<p class="notice">{notice(release, source)}</p>' if source in ahead else "",
                  "source": f"{GITHUB}/blob/main/{html.escape(source)}", "body": body}
