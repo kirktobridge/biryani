@@ -37,6 +37,7 @@ review. Either nobody can see the change, or no view shows it. It goes by the ki
 
 **A separate Claude looks at the pictures, and a script decides.** It gets only the pictures and the
 project's criteria, and says for each one whether it's broken, where, and whether that was so before.
+Only after that it reads the item and its plan, as they are on `main`, and says for each flaw whether it still is one.
 A reviewer who may also decide what matters notices flaws and then calls them minor: that let a box
 through that the owner found later.
 
@@ -45,6 +46,7 @@ through that the owner found later.
 | The change breaks something in `review_criteria` | It goes back, with the place and what good would look like |
 | The change breaks something in `review_notes` | It's noted under the review, folded away |
 | It was like that before | Nothing. This change didn't do it |
+| What the plan asks for has to look that way | It's noted under the review, folded away |
 | Text is newly cut off or on top of other text, or a button can't be reached | It goes back. [A script](../../synced/.github/biryani/probe.cjs) finds these in the page itself, by any app's standard, so there's no list to maintain |
 | It went back for its looks twice already | It's merged, and what's left goes on your next playtest |
 

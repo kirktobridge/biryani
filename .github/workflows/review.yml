@@ -146,6 +146,10 @@ jobs:
         id: changed
         if: steps.uat.outputs.result == '' && steps.settings.outputs.numbered != ''
         run: if compgen -G 'screenshots/changed/*.png' > /dev/null; then echo any=yes >> "$GITHUB_OUTPUT"; fi
+      - name: Get the plan
+        if: steps.changed.outputs.any == 'yes'
+        continue-on-error: true # then it's judged without
+        run: $BIRYANI/scripts/plan-of.sh > screenshots/plan.md
       # Only looks, and only says what is true. judge-looks.sh decides what that leads to: a
       # reviewer who may do both notices a flaw, and then talks itself out of it.
       - name: Look at what changed
@@ -178,12 +182,18 @@ jobs:
             the same screen in screenshots/, if there is one, to judge both, and otherwise answer "unknown". If
             the list says that the old version has no such screen, only parts that other screens share, such as
             the menu, were there.
-            Only look at pictures. Don't read code, plans or history.
+
+            Only then read screenshots/plan.md, if it exists: what this change was meant to do. Say for each flaw
+            you found whether it is still a flaw given what the plan asks for and wants to achieve ("yes" or "no").
+            It is "no" only if what the plan asks for has to look that way. If the plan doesn't mention it, or
+            it goes further than the plan needs, it is still a flaw. Don't take anything off your list because
+            of the plan.
+            Don't read code or history.
           claude_args: |
             --model opus
             --max-turns 60
             --allowedTools "Read,Glob"
-            --json-schema '{"type":"object","properties":{"pictures":{"type":"array","items":{"type":"object","properties":{"name":{"type":"string"},"broken":{"type":"array","items":{"type":"object","properties":{"criterion":{"type":"integer"},"where":{"type":"string"},"what":{"type":"string"},"good":{"type":"string"},"before":{"type":"string","enum":["yes","no","unknown"]},"part_before":{"type":"string","enum":["yes","no","unknown"]}},"required":["criterion","where","what","good","before","part_before"]}}},"required":["name","broken"]}}},"required":["pictures"]}'
+            --json-schema '{"type":"object","properties":{"pictures":{"type":"array","items":{"type":"object","properties":{"name":{"type":"string"},"broken":{"type":"array","items":{"type":"object","properties":{"criterion":{"type":"integer"},"where":{"type":"string"},"what":{"type":"string"},"good":{"type":"string"},"before":{"type":"string","enum":["yes","no","unknown"]},"part_before":{"type":"string","enum":["yes","no","unknown"]},"still_a_flaw":{"type":"string","enum":["yes","no"]}},"required":["criterion","where","what","good","before","part_before","still_a_flaw"]}}},"required":["name","broken"]}}},"required":["pictures"]}'
       - name: Count the pictures it opened
         id: pictures
         if: steps.uat.outputs.result == '' && (steps.look.outcome == 'success' || steps.changed.outputs.any != 'yes')
