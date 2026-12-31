@@ -87,7 +87,8 @@ varies from run to run, so run each case at least twice.
 **How they were replayed:** build both versions, take both sets of pictures with a fixed date, run
 `compare.cjs`, then give a copy of the project with `screenshots/` in it to `claude -p`, with the prompt
 and the JSON schema of the "Look at what changed" step in `review.yml` and only Read and Glob
-allowed. Put the answer through `judge-looks.sh`. About $0.10 to $0.75 per run. Versions before
+allowed. The prompt is in `prompts/look.md` now: `NUMBERED='1. ...' scripts/prompt.py look` prints it
+the way a run gets it. Put the answer through `judge-looks.sh`. About $0.10 to $0.75 per run. Versions before
 `650c6b4` have their own loop in `scripts/screenshots.cjs` instead of `screens.cjs`.
 
 `probe.cjs` was tested by breaking the 131 views on purpose: it found 42 of 44 cut-off texts, 43 of 43

@@ -16,6 +16,7 @@ decisions made. Then only the pages about what you touch:
 | Screenshots or the look of an app | [checking-screens.md](docs/understand/checking-screens.md), and the plan in [VISUAL-REVIEW.md](docs/where-its-going/VISUAL-REVIEW.md) |
 | Releases, `v1`, `synced/` or `templates/` | [release.md](docs/how-to/release.md), [updates.md](docs/understand/updates.md) |
 | `policy.json`, usage limits, failures | [limits-and-names.md](docs/look-up/limits-and-names.md), [change-limits.md](docs/how-to/change-limits.md) |
+| Any wording Claude gets: `prompts/`, the skills, what scripts add | [prompts.md](docs/look-up/prompts.md) |
 | The timer or `server/` | [set-up-the-timer.md](docs/how-to/set-up-the-timer.md), and the plan in [BRAIN.md](docs/where-its-going/BRAIN.md) |
 | `.github/biryani.json` or adding a project | [project-settings.md](docs/look-up/project-settings.md), [add-to-a-project.md](docs/get-started/add-to-a-project.md) |
 
@@ -37,6 +38,7 @@ decisions made. Then only the pages about what you touch:
 ## Where things are
 
 - `.github/workflows/build.yml` and `review.yml`: the shared workflows projects call
+- `prompts/`: what Claude is asked to do in each job, one file each. `scripts/prompt.py` fills in the blanks
 - `scripts/`: the logic. `decide.sh` picks what a run does
 - `server/`: the few lines that live on the owner's home server. They fetch and run
   `scripts/timer.py`, which starts each project's runs

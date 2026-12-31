@@ -54,6 +54,8 @@ the docs only say what is built and what is planned. What isn't on it has been s
 
 ## Biryani itself
 
+- Claude getting its prompt from `prompts/`. The wording was compared with the old one, in every variant.
+  Seen once a run has built something and a review has judged it, both after the release
 - Going back with the Release button, and Release refusing a version that doesn't fit
 - The one issue when a project is behind
 - Claude being started on a pull request that has no stamp for [the map](docs/map) or the docs. The hook that

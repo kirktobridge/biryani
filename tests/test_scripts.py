@@ -48,7 +48,7 @@ ONLY=sys.argv[sys.argv.index('-k')+1] if '-k' in sys.argv else ''
 def run(code,name,get=(),env={},refuse=False,want=None):
     if ONLY not in name: return None
     t=tempfile.mkdtemp(); open(t+'/gh','w').write(FAKE); os.chmod(t+'/gh',0o755)
-    os.makedirs(t+'/biryani'); subprocess.run(['cp','-r']+[ROOT+'/'+x for x in ('scripts','policy.json','synced','templates')]+[t+'/biryani'],check=True); json.dump(POLICY,open(t+'/policy.json','w'))
+    os.makedirs(t+'/biryani'); subprocess.run(['cp','-r']+[ROOT+'/'+x for x in ('scripts','prompts','policy.json','synced','templates')]+[t+'/biryani'],check=True); json.dump(POLICY,open(t+'/policy.json','w'))
     json.dump({'get':list(get),'refuse':refuse},open(t+'/fix','w')); open(t+'/log','w')
     e={**os.environ,'PATH':t+':'+os.environ['PATH'],'FIX':t+'/fix','LOG':t+'/log','RUNNER_TEMP':t,'BIRYANI':t+'/biryani','REVIEW_WORKFLOW':'pr.yml','BUILD_WORKFLOW':'build-next.yml','PAUSED':'false','SITE':'https://o.github.io/r/','NOTE':'Keep it public-safe.','SHARED_REPO':'x/y','PROJECT_URL':'/nowhere','WAIT':'0','POLICY_URL':'file://'+t+'/policy.json','GITHUB_OUTPUT':t+'/out','GITHUB_STEP_SUMMARY':t+'/sum','GITHUB_REPOSITORY':'o/r','GITHUB_REPOSITORY_OWNER':'o','GITHUB_RUN_ID':'77','GITHUB_EVENT_NAME':'schedule','BY_HAND':'false','MAX_ROUNDS':'4','MINUTES':'50','MAX_SHIFTS':'6','ITEM':'',**env}
     r=subprocess.run(['bash','-e','-c',code],env=e,cwd=t,text=True,capture_output=True)
@@ -1430,4 +1430,30 @@ mapped('hook: commit and push in one go',[],blocks('separate command'),'git add 
 mapped('hook: the same with only docs',[],passes,'git commit -am "x" && '+PUSH,loose=['docs/B.md'])
 mapped('hook: another project',[A],passes,PUSH,behind='git rm -rq docs; git commit -qm gone')
 r=subprocess.run([CHECK,'--hook'],cwd=tempfile.mkdtemp(),text=True,capture_output=True,input='not json'); tell('map: hook never gets in the way when it breaks',r.returncode==0,r.stderr)
+# ---- prompt.py, and the workflow steps that hand Claude its prompt ----
+NAMES={p.stem:p.read_text() for p in Path(ROOT,'prompts').glob('*.md')}
+def filled(text,values): return re.sub(r'\{\{([A-Z_]+)\}\}',lambda m:values[m[1]],text)
+def given(out): # the way GitHub reads it
+    got={}
+    while out: head,out=out.split('\n',1); word,end=head.split('<<'); got[word],out=out.split('\n'+end+'\n',1)
+    return got
+ODD='- a & b \\1 $HOME `id` "q" \'s\' {{PR}} é ✅\n- two'
+def asks(name,file,mode,want):
+    """Runs the step that writes the prompt, with something odd in every value, and compares."""
+    step=next(s for j in yaml.safe_load(open(f'{ROOT}/.github/workflows/{file}'))['jobs'].values() for s in j['steps'] if s.get('id')=='prompt')
+    env={**{k:f'{k}: {ODD}' for k in step['env']},**({'MODE':mode} if mode else {})}
+    def right(r,o,l,t):
+        got=given(open(t+'/out').read()) if os.path.exists(t+'/out') else {}
+        values={**env,'BIRYANI':t+'/biryani'}; values['TASK']=filled(NAMES['build-'+mode],values).rstrip('\n') if mode in('new','resume') else None
+        return r.returncode==0 and got=={word:filled(NAMES[n],values) for word,n in want.items()}
+    res.append(run(step['run'],'prompt: '+name,env=env,want=right))
+for mode_,name_ in {'new':'build','resume':'build','fix':'fix','triage':'sort-feedback','ask':'playtest-questions','recheck':'compare'}.items(): asks(mode_,'build.yml',mode_,{'text':name_})
+asks('the reviewers','review.yml','',{'look':'look','review':'review'})
+P_=ROOT+'/scripts/prompt.py'
+r=subprocess.run([P_,'reread'],env={'PATH':os.environ['PATH']},text=True,capture_output=True); tell('prompt: a value is missing: stops',r.returncode==1 and r.stdout=='' and 'needs LATER' in r.stderr,r)
+r=subprocess.run([P_,'reread'],env={'PATH':os.environ['PATH'],'LATER':''},text=True,capture_output=True); tell('prompt: an empty value is fine',r.returncode==0 and r.stdout.startswith('\n\nSo read'),r)
+# Every prompt is in its file, and the page lists every file.
+told=[(s.get('name') or s.get('id'),s['with']['prompt']) for f in ('build','review') for j in yaml.safe_load(open(f'{ROOT}/.github/workflows/{f}.yml'))['jobs'].values() for s in j['steps'] if 'prompt' in (s.get('with') or {})]
+tell('prompt: none is written in a workflow',len(told)==7 and all(re.fullmatch(r'\$\{\{ steps\.prompt\.outputs\.\w+ \}\}',p) for _,p in told),told)
+page_=open(ROOT+'/docs/look-up/prompts.md').read(); tell('prompt: the page lists all of them',{f'{n}.md' for n in NAMES}==set(re.findall(r'\]\(\.\./\.\./prompts/([\w-]+\.md)\)',page_)))
 ran=[x for x in res if x is not None]; print(f'{sum(map(bool,ran))} of {len(ran)} cases passed'); sys.exit(not ran or not all(ran))

@@ -31,6 +31,7 @@ first project to run on it.
 
 - [Project settings](docs/look-up/project-settings.md): everything in `.github/biryani.json`
 - [Limits and names](docs/look-up/limits-and-names.md): when it stops, and what it expects to find
+- [What Claude is told](docs/look-up/prompts.md): every prompt and instruction, and where to change it
 
 **Understand**
 
