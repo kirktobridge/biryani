@@ -33,6 +33,10 @@ limit and going on after it reset, and the home server reading usage for free.
 - Skipping a turn when usage can't be read, and telling the owner the second time
 - Stopping to ask for help after repeated failures
 - The feedback form
+- Talking feedback through: the links in UATs and question issues, the chat that starts from the
+  issue, and the script that marks it as sorted and closes it. He did this by hand once, on
+  [Scheddy #167](https://github.com/kirktobridge/scheddy/issues/167). Whether a chat is allowed to
+  label and close an issue only shows the first time
 - Saving a chat's backlog change with a script, the check on its branch name, the search for
   changes that never got a pull request, and holding one back as a draft
 - Saving sorted feedback with a script, and sorting it again if nothing was saved. Two answers and
@@ -130,6 +134,8 @@ Parked: a [private live view](BRAIN.md), and a daily check-in that books feedbac
   building doesn't. Clear, small things use the form. The style borrows from Consultant's
   triage, Matt Pocock's "grilling" skill and example mapping, but stops as soon as a
   builder wouldn't have to guess.
+- **Feedback chats start from a link in the issue, and a script ends them.** One link per case and one
+  for the whole issue, because some feedback fits no single case. Playtests don't have them yet.
 - **Ideas he didn't ask for wait for his OK.** So the loop can't invent its own work.
 - **Projects point at `v1`, and only Release moves it.** They stay up to date, and a
   half-finished change still can't reach them.

@@ -1,6 +1,6 @@
 ---
 name: interview
-description: Talk an idea through with the user in a live chat until an unattended builder could build it without guessing, then add it to the project's backlog. Use for "interview me about an idea", "grill me", or any idea too big or too vague for one backlog row.
+description: Talk an idea through with the user in a live chat until an unattended builder could build it without guessing, then add it to the project's backlog. Use for "interview me about an idea", "grill me", any idea too big or too vague for one backlog row, or to talk through feedback on a UAT or a question issue.
 ---
 
 # Interview
@@ -10,6 +10,9 @@ that person needs, quickly, and write it down where they will find it.
 
 You don't build anything here. Change only `docs/backlog/` and `docs/plans/`. The backlog skill
 (`../backlog/SKILL.md`) says how an item is written.
+
+If the user comes from an issue ("UAT: ..." or "Questions before I build"), read
+[Feedback from an issue](#feedback-from-an-issue) first: it changes how you start and end.
 
 ## 1. Read before you ask
 
@@ -135,3 +138,47 @@ for made-up ones that show the same thing.
 
 End with one or two sentences: what was added, and what happens next. Then ask if there
 is another idea.
+
+## Feedback from an issue
+
+The user tapped "Talk this one through" (one case or question) or "Talk it through" (the whole
+issue). The steps above count, with these differences.
+
+**Start with the issue.** Read its text, ticks and comments, the item it's about, and what was
+merged for it. Then:
+
+- Is it labeled `triaged`, or is there an open pull request from an `auto/triage-ISSUE-...` branch?
+  Then the loop has sorted it already, or is doing so. Say what became of it, and talk only about
+  what is still missing.
+- The link says which case or question they mean. For a whole issue, start with what is ticked
+  "Not right". Don't make them repeat what they ticked or wrote. If they didn't say what is off,
+  that's your first question.
+- **Small and clear?** Skip the rounds: say in two sentences what will change, get their yes, save it.
+- An answer to a question goes into the item or its plan, and the question comes out of `needs_you`.
+
+**Before you write anything down, go through the rest of the issue.** Bring up every other "Not
+right" and every comment you haven't covered. For cases without a tick, ask once whether there is
+anything on those, or whether they want to judge them later. Put the answer in the playback. It
+decides whether the issue can be closed.
+
+**End with the script**, after `save-idea.sh` printed `SAVED:`, or when you both decided that
+nothing has to change. Write two files outside the project:
+
+- A note for the issue: a short list of what became of each piece of feedback. It may be public.
+- What whoever reviewed the finished item could have pointed at then, one line each:
+  `B-12 | looks | the button is huge on a phone`. "looks" if a picture shows it, "works" for anything
+  else that didn't do what the item asked for. Not new wishes, changes of mind, answers to questions,
+  or what only the user could know. Usually the file just says: `none`
+
+Then run this inside the project:
+
+`/tmp/biryani/scripts/finish-talk.sh ISSUE all PULL_REQUEST_LINK NOTE_FILE MISSED_FILE`
+
+- `all` marks the issue as sorted and closes it. If they want to judge the rest later, name what is
+  settled instead, such as `1,3` for cases or `B-12` for a question. The issue then stays open, and
+  the loop sorts only the rest once they close it.
+- Without a backlog change, write `nothing` instead of the link.
+- **Never comment on the issue, label it or close it yourself.** It's finished once the script prints
+  `DONE:`. If saving didn't work, don't run it: the issue has to stay open, or the feedback is lost.
+  If the script itself fails, tell the user what it said, that the backlog change is saved, and that
+  the issue isn't marked yet.

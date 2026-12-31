@@ -26,23 +26,35 @@ source "$BIRYANI/scripts/playtest-state.sh"
 # Only people with access count: the repo is public, so strangers are ignored.
 trusted='select(.user.type == "User" and (.author_association | IN("OWNER", "MEMBER", "COLLABORATOR")))'
 
+# Reads an issue the loop wrote, and gives the ticked boxes in it, except "Good" and those under
+# the parts in $1. A chat settled these: see finish-talk.sh.
+open_ticks() {
+  awk -v done=",$1," '
+    /^### / { part = ""; if ($2 ~ /^[0-9]+\.$/) part = $2 + 0 }
+    /^\*\*[A-Z]+-[0-9]+: / { part = substr($1, 3); sub(/:.*/, "", part) }
+    index(done, ",all,") || (part != "" && index(done, "," part ",")) { next }
+    tolower($0) ~ /^- \[x\]/ && tolower($0) !~ /^- \[x\] good *$/'
+}
+
 # Is there feedback to sort? Then that is this run's job.
 sort_feedback() {
   # Closed playtest issues, and feedback forms whether closed or not.
-  local issue
+  local issue talked
   for issue in $(jq -r ".[] | select(all(.labels[]; .name != \"triaged\")) |
     select(.state == \"closed\" or (any(.labels[]; .name == \"feedback\") and ([$trusted] | length > 0))) | .number" <<< "$playtests"); do
-    {
-      gh api "$repo/issues/$issue" --jq "$trusted | .body // empty"
-      gh api --paginate "$repo/issues/$issue/comments?per_page=100" --jq ".[] | $trusted | .body, \"\""
-    } > "$RUNNER_TEMP/feedback.md"
+    gh api "$repo/issues/$issue" --jq "$trusted | .body // empty" > "$RUNNER_TEMP/feedback.md"
+    gh api --paginate "$repo/issues/$issue/comments?per_page=100" --jq ".[] | $trusted | {body}" > "$RUNNER_TEMP/comments.json"
+    # What a chat has settled already is no reason to start Claude.
+    talked=$(jq -r '.body | scan("<!-- biryani:talked ([A-Z0-9,-]+|all) -->")[0]' "$RUNNER_TEMP/comments.json" | paste -sd, -)
+    jq -r '.body | select(contains("<!-- biryani:talked ") | not)' "$RUNNER_TEMP/comments.json" | cat "$RUNNER_TEMP/feedback.md" - > "$RUNNER_TEMP/unsettled.md"
+    jq -r '.body, ""' "$RUNNER_TEMP/comments.json" >> "$RUNNER_TEMP/feedback.md"
     # What the issue asked, so that "do the second one" makes sense.
     gh api "$repo/issues/$issue" --jq 'select(.user.login == "github-actions[bot]") | .body' |
-      tr -d '\r' | { grep -v '\*\*Start the playtest\*\*' || true; } > "$RUNNER_TEMP/question.md"
+      tr -d '\r' | { grep -vE '\*\*Start the playtest\*\*|\]\(https://claude\.ai/code\?' || true; } > "$RUNNER_TEMP/question.md"
     # Ticked boxes are an answer too, even without a comment. A UAT where everything
     # is "Good" leaves nothing to sort.
-    if grep -q '[^[:space:]]' "$RUNNER_TEMP/feedback.md" ||
-      grep -i '^- \[x\]' "$RUNNER_TEMP/question.md" | grep -qvi '^- \[x\] Good *$'; then
+    if grep -q '[^[:space:]]' "$RUNNER_TEMP/unsettled.md" ||
+      [[ -n "$(open_ticks "$talked" < "$RUNNER_TEMP/question.md")" ]]; then
       out mode=triage; out "issue=$issue"; out "branch=auto/triage-$issue-$GITHUB_RUN_ID"
       exit 0
     fi
