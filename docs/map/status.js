@@ -9,7 +9,7 @@ const S = {
   "nas": "working",
   "pick": "working",
   "usage": "working",
-  "wait": "built",
+  "wait": "working",
   "build": "working",
   "save": "working",
   "review": "working",

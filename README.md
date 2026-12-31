@@ -42,6 +42,10 @@ Set them at the top for all projects, or under `projects` for one:
 }
 ```
 
+To change one by hand, open [policy.json](policy.json) on GitHub, press the pencil, change
+the number, and commit it straight to `main`. It counts within about five minutes, without a
+release. A `max_usage` that isn't a number from 1 to 100 counts as 70.
+
 ## Requirements
 
 - **GitHub:** the project is a repo there, with `main` as its default branch, and Actions on.

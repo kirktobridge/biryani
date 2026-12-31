@@ -23,15 +23,13 @@ Since 2026-12-29: landing only what was tested with the newest `main`
 in hand ([#159](https://github.com/kirktobridge/scheddy/pull/159)), Scheddy's 119 items converted to one
 file each, and the first one finished that way ([#160](https://github.com/kirktobridge/scheddy/pull/160)). New items getting
 their number when they land ([#178](https://github.com/kirktobridge/scheddy/pull/178),
-[#181](https://github.com/kirktobridge/scheddy/pull/181)), and the page tidied up after a merge by hand.
+[#181](https://github.com/kirktobridge/scheddy/pull/181)), the page tidied up after a merge by hand, waiting at the usage
+limit and going on after it reset, and the home server reading usage for free.
 
 ## Built, not seen for real
 
 - Ticking **Start** on a playtest, its Q&A, and building pausing until it's closed
-- Waiting at 70% usage
-- The home server reading usage for free. Not tried yet: a real login on the server, the key
-  saving the variable, a run reading it through the shared workflow, and the extra start once
-  there is room again
+- The extra start by the home server once there is room again
 - Skipping a turn when usage can't be read, and telling the owner the second time
 - Stopping to ask for help after repeated failures
 - The feedback form
@@ -114,7 +112,7 @@ Parked: a [private live view](BRAIN.md), and a daily check-in that books feedbac
 
 ## Decided, and why
 
-- **70% cutoff, no reserved hours.** Leaves room for the owner's own use of Claude.
+- **A usage cutoff (`max_usage`, 80% since 2026-12-30), no reserved hours.** Leaves room for the owner's own use of Claude.
 - **Runs go back to back.** The home server's timer only restarts things after a
   pause, a failure or an idle spell.
 - **No GitHub timer.** It missed about three in four starts, so the home server is the only

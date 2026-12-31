@@ -20,7 +20,7 @@ interview:['process','Interview','a live chat, or a form\nfor small things'],
 backlog:['store','Backlog','in build order'],
 nas:['end','NAS timer','set in Biryani','Your home server starts each project as often as "every" in policy.json says. It mostly restarts things after a pause, a failure or a quiet spell, because runs already go back to back. It also reads how much of your Claude plan is used and tells the projects, and starts them as soon as there is room again. If the server is off, nothing does this job.','scripts/timer.py'],
 pick:['if','What\nneeds doing?',''],
-usage:['if','Usage\nunder 70%?',''],
+usage:['if','Usage under\nyour limit?',''],
 wait:['wait','Wait for\nthe timer','','The run ends without doing any work. The next timer tries again, once there is room. If your home server reads your usage, it starts one within about five minutes of that.','scripts/check-usage.sh'],
 build:['process','Claude does\none step','one of five jobs'],
 save:['process','Save unfinished\nwork',''],
@@ -107,10 +107,10 @@ pick:{up:'loop',title:'What needs doing?',intro:'A plain script asks these in or
  tri:[1,6,'process','Turn it into\nbacklog items','','claude','Claude also replies with what became of each piece.'],
  q7:[0,7,'if','Item free\nto build?','','script','The top row with nothing under "Needs you".'],
  bu:[1,7,'process','Build it','','claude','It opens a pull request when it is done.'],
- off:[0,8,'doc','Offer a playtest','once','script','Only if something shipped since the last playtest.'],u:to(2.1,5,'Usage under 70%?')
+ off:[0,8,'doc','Offer a playtest','once','script','Only if something shipped since the last playtest.'],u:to(2.1,5,'Usage under your limit?')
  },go:{u:'usage'},
  edges:['q1.r>s1.l|yes','q1.b>q2.t|no','q2.r>st.l|yes','st.r>fix.l|failed','st.r>re.l|~cut off','st.b>w.t|fine','q2.b>q3.t|no','q3.r>s3.l|yes','q3.b>q4.t|no','q4.r>qa.l|yes','q4.b>q5.t|no','q5.r>res.l|yes','q5.b>q6.t|no','q6.r>tri.l|yes','q6.b>q7.t|no','q7.r>bu.l|yes','q7.b>off.t|no','qa.r>u.l','res.r>u.l','tri.r>u.l','bu.r>u.l','fix.r>u.r@c2.62']},
-usage:{up:'loop',title:'Usage under 70%?',intro:'Keeps room on your Claude plan for your own use. The limit is max_usage in policy.json, and it counts right away in every project.',file:'scripts/check-usage.sh',
+usage:{up:'loop',title:'Usage under your limit?',intro:'Keeps room on your Claude plan for your own use. The limit is max_usage in policy.json, and it counts right away in every project.',file:'scripts/check-usage.sh',
  nodes:{
  i:to(0,0,'What needs doing?'),
  srv:[1,0,'if','Recent reading\nfrom the server?','','script','Your home server reads the 5-hour and weekly percentages every 5 minutes, which costs nothing. Older than 15 minutes does not count.','scripts/claude-usage.sh'],
@@ -120,7 +120,7 @@ usage:{up:'loop',title:'Usage under 70%?',intro:'Keeps room on your Claude plan 
  hand:[2,1,'if','Started\nby hand?','','script','If you started it yourself, you have decided it is worth it.'],
  read:[2,2,'if','Meters\nreadable?','','script','Without a reading there is no telling how much room is left.','scripts/check-usage.sh'],
  s3:[1,2,'wait','Wait, and\ntell you','','script','The first time it only leaves an issue. The second time in a row you are notified. The issue closes itself once a reading works.','scripts/no-reading.sh'],
- over:[2,3,'if','70% or more\non either?','','script','Either the 5-hour or the weekly meter is enough to skip the turn.'],
+ over:[2,3,'if','At your limit\non either?','','script','Either the 5-hour or the weekly meter is enough to skip the turn.'],
  s2:[1,3,'wait','Wait','','script','The run\'s summary says why. The check comes before the work, so one run can still end above the limit.'],
  go:to(3,1,'Claude does one step')
  },go:{i:'pick',go:'build'},

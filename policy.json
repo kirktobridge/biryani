@@ -1,5 +1,5 @@
 {
-  "max_usage": 70,
+  "max_usage": 80,
   "back_to_back": true,
   "projects": {
     "kirktobridge/scheddy": { "every": 30 }
