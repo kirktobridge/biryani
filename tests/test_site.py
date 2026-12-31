@@ -48,6 +48,12 @@ case("a link to a missing heading", {"docs/B.md": "# B\n\n[x](GUIDE.md#gone)"}, 
 case("two docs at one address", {"docs/guide.md": "# Again"}, fails("same address"))
 case("a link in an example is left alone", {"docs/B.md": '# B\n\n```\n<a href="gone">\n```\n'}, lambda c, s, p: c == 0)
 
+case("the folder is the group", {"docs/how-to/x.md": "# Do x", "docs/new-things/y.md": "# Y"},
+     lambda c, s, p: c == 0 and '<b>How to</b><ul><li><a href="how-to/x.html">Do x</a></li></ul>' in p("index.html")
+     and '<b>New things</b><ul><li><a href="new-things/y.html">' in p("index.html") and "<b>Look up</b>" not in p("index.html"))
+case("a page can stay out of the menu", {"docs/B.md": "<!-- not in the menu -->\n# Old"},
+     lambda c, s, p: c == 0 and "Old</h1>" in p("b.html") and "b.html" not in p("index.html"))
+case("a broken link in CLAUDE.md", {"CLAUDE.md": "[x](docs/GONE.md)"}, fails("CLAUDE.md: docs/GONE.md doesn't exist"))
 VERSION = {"scripts/sync-files.py": "print('v1')"}
 RELEASED = "git tag v1; git tag v1.0; git tag v1.1; "
 NEWER = "Newer than the current release"

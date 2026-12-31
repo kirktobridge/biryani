@@ -1,13 +1,31 @@
 # Biryani
 
 A reusable development loop: Claude works through a project's backlog unattended, and
-the owner spends his time on ideas, feedback and product vision. Read these before
-changing anything:
+the owner spends his time on ideas, feedback and product vision.
 
-- [docs/ROADMAP.md](docs/ROADMAP.md): goals, what's proven, what's next, decisions made
-- [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md): what each part does, with the diagram
-- [docs/BRAIN.md](docs/BRAIN.md): sharing Claude usage across projects (a plan)
-- [docs/VISUAL-REVIEW.md](docs/VISUAL-REVIEW.md): the next steps for judging how an app looks (a plan)
+## What to read
+
+Before changing anything, read [the roadmap](docs/where-its-going/ROADMAP.md): goals, what's proven,
+what's next, decisions made. Then only the pages about what you touch:
+
+| Touching | Read |
+|---|---|
+| What a run picks, builds, reviews or merges | [what-a-run-does.md](docs/understand/what-a-run-does.md) |
+| The backlog, numbers, order, or changes from a chat | [backlog.md](docs/understand/backlog.md) |
+| Issues, UATs, playtests, or anything the owner gets asked | [give-feedback.md](docs/how-to/give-feedback.md) |
+| Screenshots or the look of an app | [checking-screens.md](docs/understand/checking-screens.md), and the plan in [VISUAL-REVIEW.md](docs/where-its-going/VISUAL-REVIEW.md) |
+| Releases, `v1`, `synced/` or `templates/` | [release.md](docs/how-to/release.md), [updates.md](docs/understand/updates.md) |
+| `policy.json`, usage limits, failures | [limits-and-names.md](docs/look-up/limits-and-names.md), [change-limits.md](docs/how-to/change-limits.md) |
+| The timer or `server/` | [set-up-the-timer.md](docs/how-to/set-up-the-timer.md), and the plan in [BRAIN.md](docs/where-its-going/BRAIN.md) |
+| `.github/biryani.json` or adding a project | [project-settings.md](docs/look-up/project-settings.md), [add-to-a-project.md](docs/get-started/add-to-a-project.md) |
+
+## Writing docs
+
+- The folder in `docs/` is the group: `get-started`, `how-to` (steps), `look-up` (facts),
+  `understand` (how and why), `where-its-going` (plans, not how it works today).
+- **Say each thing on one page**, and link to it from others. Change how something works? Search
+  `docs/` for it, because a how-to and an explanation can both mention it.
+- A new page also gets a line in the README, and in the table above if Claude needs it.
 
 ## Working with the owner
 
@@ -31,16 +49,16 @@ changing anything:
   them with a new version, in the tests and in `release.sh`
 - `docs/map/`: the map. `map.js` is what it says, the rest is how it looks and moves
 - `site/`: turns the README, `docs/` and the map into a website, with `site.yml`. A new doc shows up
-  by itself. `python3 tests/test_site.py` tests it, and needs `site/requirements.txt`
+  by itself, and broken links fail. `python3 tests/test_site.py` tests it, and needs `site/requirements.txt`
 - `policy.json`: limits, read live from `main` by every project
 
 ## Checks
 
 - `python3 tests/test_scripts.py` runs every script against a stand-in for GitHub. Add
   cases for what you change.
-- **The map** in `docs/map/` shows the owner how all this works, in plain steps. Changed
-  anything but docs or tests? Use the `update-map` skill before you push. A hook stops the
-  push otherwise, and `map.yml` checks it again on the pull request.
+- **The map** in `docs/map/` shows the owner how all this works, in plain steps, and the pages in
+  `docs/` say it in more detail. Changed anything but docs or tests? Use the `update-map` skill
+  before you push: it covers both, and leaves a `Map:` and a `Docs:` line. A hook stops the push otherwise, and `map.yml` checks it again on the pull request.
 - `node tests/test_map.js` checks that the map draws. `node docs/map/export.js` saves it as the
   README's picture. Never edit those SVGs. The tests fail if they're behind the map.
 - A box is only "working" once it has been seen for real. That's set in `docs/map/status.js`.

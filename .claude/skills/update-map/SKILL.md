@@ -1,12 +1,13 @@
 ---
 name: update-map
-description: Review the process map in docs/map against a change to Biryani, update it if the process changed, and stamp the result. Use before pushing changes to workflows, scripts, skills, templates or settings, when a push is stopped because the map wasn't reviewed, or when a box's status changes.
+description: Review the process map in docs/map and the pages in docs/ against a change to Biryani, update what is no longer true, and stamp the result. Use before pushing changes to workflows, scripts, skills, templates or settings, when a push is stopped because the map or the docs weren't reviewed, or when a box's status changes.
 ---
 
-# Update the map
+# Update the map and the docs
 
 The map (`docs/map/index.html`) shows the owner how Biryani works, so he can judge the
-process without reading code. It's only useful if he can trust it.
+process without reading code. The pages in `docs/` say the same in more detail, for him and for
+Claude. Both are only useful if they can be trusted.
 
 ## 1. Did the process change?
 
@@ -24,7 +25,7 @@ Ask one question: **would someone reading the map now get the wrong idea?**
 | What the owner sees, gets asked or has to do | Tests, error handling, edge cases |
 | A limit or name that's written on the map | One that isn't |
 
-If nothing changed, go to step 4. That's a normal outcome. Don't add detail to have
+If nothing changed, go to step 4 for the docs. That's a normal outcome. Don't add detail to have
 something to show for it.
 
 ## 2. Change it
@@ -38,7 +39,7 @@ something to show for it.
 - Remove what's gone. A new box on the main map also needs a place in `SPOT`, a group in
   `GROUPS`, and a status.
 - **Statuses** are in `docs/map/status.js`. "working" only once it has been seen for real,
-  and `docs/ROADMAP.md` should agree. New things start as "built".
+  and `docs/where-its-going/ROADMAP.md` should agree. New things start as "built".
 - Run `node docs/map/export.js` and commit the SVGs. The README's picture is an export of the
   map, so there is nothing to draw there.
 
@@ -49,19 +50,39 @@ take a screenshot of each part you changed, and look at it: text that doesn't fi
 through boxes, labels on top of each other. `#` and a box's id opens that box, such as
 `index.html#review`. If you couldn't look, say so.
 
-## 4. Stamp it
+## 4. Are the docs still true?
 
-Put one line in the message of the commit that has the change:
+Use the same diff. Search `docs/` and `README.md` for what changed: file names, setting names,
+numbers, and the words the owner sees. The table in `CLAUDE.md` says which page covers what. Read
+the parts you find, not everything.
+
+Ask: **does a page now say something that isn't true, or leave out something its reader needs?**
+
+- A new setting, limit, step or thing the owner has to do nearly always needs a line. A fix that
+  makes something work as described doesn't.
+- **Change the page that already covers it.** Each thing is said on one page, and others link to it.
+  Correct or remove what's there before you add to it.
+- A new page is rare. It goes in the folder of its group, with a line in the README. "Writing docs"
+  in `CLAUDE.md` has the rest.
+- Plain words, for someone who doesn't read code. Don't polish what is still true.
+- `docs/where-its-going/` is about plans and what was decided. Only touch it if this change is
+  about one of those.
+
+## 5. Stamp both
+
+Put two lines in the message of the commit that has the change, one for each:
 
 - `Map: updated, a script now merges main before Claude starts`
 - `Map: no change, only the wording of a log message`
+- `Docs: updated, the new limit is in Limits and names`
+- `Docs: no change, no page mentions how the log is worded`
 
-The owner reads that line to decide whether he agrees, so give the real reason in words he'd
+The owner reads those lines to decide whether he agrees, so give the real reason in words he'd
 use. Already committed? Add an empty commit: `git commit --allow-empty -m "docs: review the
-map" -m "Map: no change, ..."`. A stamp covers its own commit and the ones before it. If
+map and docs" -m "Map: no change, ..." -m "Docs: no change, ..."`. A stamp covers its own commit and the ones before it. If
 machinery changes after it, review again.
 
 `python3 .claude/skills/update-map/map-check.py` says whether anything is still open. Commit
 and push in separate commands.
 
-Never stamp without having done step 1, not even to get a push through.
+Never stamp without having done steps 1 and 4, not even to get a push through.

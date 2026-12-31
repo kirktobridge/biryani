@@ -3,7 +3,7 @@
 #   max_usage=<percent>  back_to_back=true|false  paused=true|false
 # It reads the newest policy.json, not the one from this version of Biryani, so a
 # change there reaches every project at once. This is where a smarter "brain" can
-# plug in later: see docs/BRAIN.md.
+# plug in later: see docs/where-its-going/BRAIN.md.
 set -euo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
 url="${POLICY_URL:-https://raw.githubusercontent.com/${SHARED_REPO:-kirktobridge/biryani}/main/policy.json}"

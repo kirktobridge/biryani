@@ -1,7 +1,7 @@
 # Moves a project's backlog along by one step. A project calls this from its own
 # workflow: see templates/. The first step is a plain script that decides what's
 # needed; Claude only starts if there is work for it.
-# How it fits together: docs/HOW-IT-WORKS.md
+# How it fits together: docs/understand/what-a-run-does.md
 name: Build
 
 on:

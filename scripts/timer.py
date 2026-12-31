@@ -13,7 +13,7 @@ one from this version, so a change there counts right away.
 FOLDER keeps the last policy.json that could be read, and when each project was started.
 GH_TOKEN is a key with Actions access to every project that has "every".
 
-Usage is only read if Claude Code is installed and signed in inside FOLDER (see README).
+Usage is only read if Claude Code is installed and signed in inside FOLDER (see docs/how-to/set-up-the-timer.md).
 It goes into each project's CLAUDE_USAGE variable, which needs Variables access too.
 Without it, a run asks Claude itself: scripts/claude-usage.sh.
 A project that was at its "max_usage" also gets one start as soon as there is room again.
