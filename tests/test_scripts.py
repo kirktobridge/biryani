@@ -332,7 +332,7 @@ policy('policy: one project differs',{'max_usage':50,'projects':{'o/r':{'max_usa
 policy('policy: other project untouched',{'projects':{'o/other':{'paused':True}}},ok70)
 policy('policy: paused',{'projects':{'o/r':{'paused':True}}},'max_usage=70 back_to_back=true paused=true')
 for bad_ in ('90',0,150,None,-1): policy(f'policy: typo {bad_!r} never lifts the limit',{'max_usage':bad_},ok70)
-policy('policy: unreadable, uses the copy',['not an object'],ok70)
+policy('policy: unreadable, uses the copy',['not an object'],ok70.replace('70',str(json.load(open(ROOT+'/policy.json'))['max_usage'])))
 POLICY={'back_to_back':False}; res.append(run(NX,'back to back off',[],{},want=lambda r,o,l,t:r.returncode==0 and 'dispatches' not in l))
 POLICY={'projects':{'o/r':{'paused':True}}}; res.append(run(NX,'paused: no next run',[],{},want=lambda r,o,l,t:r.returncode==0 and 'dispatches' not in l))
 POLICY={'max_usage':70}
