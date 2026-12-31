@@ -150,6 +150,17 @@ jobs:
         if: steps.changed.outputs.any == 'yes'
         continue-on-error: true # then it's judged without
         run: $BIRYANI/scripts/plan-of.sh > screenshots/plan.md
+      # The prompts are in prompts/, one file each. This fills in what differs per project and change.
+      - name: Write down what Claude is asked to do
+        id: prompt
+        if: steps.uat.outputs.result == ''
+        env:
+          NUMBERED: ${{ steps.settings.outputs.numbered }}
+          RULES: ${{ steps.settings.outputs.rules || '(nothing more)' }}
+          LAST: ${{ steps.before.outputs.last }}
+        run: |
+          "$BIRYANI/scripts/prompt.py" look --as look
+          "$BIRYANI/scripts/prompt.py" review --as review
       # Only looks, and only says what is true. judge-looks.sh decides what that leads to: a
       # reviewer who may do both notices a flaw, and then talks itself out of it.
       - name: Look at what changed
@@ -160,35 +171,7 @@ jobs:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ github.token }}
           allowed_bots: claude,github-actions
-          prompt: |
-            The folder screenshots/changed/ has pictures of an app that a change touched: before and after of
-            each spot that changed, or a new view that has no "before". Read screenshots/changed/list.md, then
-            open every picture under "Look at these" with the Read tool. The whole view of each is in
-            screenshots/ under the same name. Open that too if a crop leaves you in doubt.
-            The edges of a before-and-after picture are where a script cropped it, not flaws of the app.
-
-            These are the owner's criteria:
-            ${{ steps.settings.outputs.numbered }}
-
-            For each picture, go through all of them one by one. A criterion is broken if you can point at a
-            place in the picture where it isn't met, and someone who sees the app for the first time would
-            agree when you point at it. Report every one that is broken in the AFTER picture or the new view.
-            Say only whether it is true. Whether it matters is decided elsewhere, so don't leave
-            something out because it is small, usual or probably meant that way. But don't stretch a criterion
-            either: an empty list is a normal answer, and most pictures have nothing wrong.
-            For each, say which criterion, where exactly, what one sees, what good would look like, whether
-            the BEFORE picture has the same flaw ("yes" or "no"), and whether that very part, such as that panel
-            or button, was on the screen in BEFORE at all ("yes" or "no"). For a new view, open an older view of
-            the same screen in screenshots/, if there is one, to judge both, and otherwise answer "unknown". If
-            the list says that the old version has no such screen, only parts that other screens share, such as
-            the menu, were there.
-
-            Only then read screenshots/plan.md, if it exists: what this change was meant to do. Say for each flaw
-            you found whether it is still a flaw given what the plan asks for and wants to achieve ("yes" or "no").
-            It is "no" only if what the plan asks for has to look that way. If the plan doesn't mention it, or
-            it goes further than the plan needs, it is still a flaw. Don't take anything off your list because
-            of the plan.
-            Don't read code or history.
+          prompt: ${{ steps.prompt.outputs.look }}
           claude_args: |
             --model opus
             --max-turns 60
@@ -210,65 +193,7 @@ jobs:
           # github-actions: a fix that Biryani saved for Claude. GitHub holds those checks
           # until you approve them. Only auto/ branches of this repo get here (see "if").
           allowed_bots: claude,github-actions
-          prompt: |
-            Review the change on this branch: `git diff origin/main...HEAD`.
-            Another session built it unattended. You did not, and nobody else has
-            checked it yet. Assume it is wrong and try to show how.
-
-            If it only changes docs/, it is sorting playtest feedback into the
-            backlog, adding an idea the user talked through and OK'd in a chat, or
-            asking the user a question, not shipping an item. Then just
-            check that each new or changed row or item file is clear enough to build from, isn't a
-            duplicate, and is in a sensible place in the order, and skip steps 1-5.
-            Read each new or changed plan as if you had to build it. If you would have
-            to guess what the user wants, and a wrong guess would show, that is blocking:
-            the question belongs under "Needs you", so the user is asked before it's built.
-
-            If it adds backlog items, whatever else it does: compare each one by meaning with
-            every title on the newest main, open, done and dropped, in
-            `git show origin/main:docs/BACKLOG.md`. If one would give the user the same thing as
-            another, that is blocking, unless it already asks the user about that under
-            "Needs you". Say that the question belongs there, naming the other item. It must not
-            be merged into the other one or dropped without the user.
-
-            1. Work out which item it claims to ship (it sets an item in
-               docs/backlog/ to "status: done", or a plan doc says which slice shipped). Read that
-               item and its plan doc, if it has one, and decide what "done" should
-               mean BEFORE reading how the change describes itself.
-            2. Read the diff and the code around it. Look for behavior that doesn't
-               match the plan, broken edge cases, and existing saved data or settings that
-               would no longer load.
-            3. Check the tests would really fail if the feature were broken. Tests
-               that were deleted, skipped or loosened to pass are blocking. So is an
-               example in the plan that has no test with that same outcome.
-            4. Someone else judges how it looks, so don't spend time on that. But if
-               screenshots/changed/list.md exists, read it: it names the views that look different
-               from main. Say in the summary if the change should be visible but no view there
-               shows it, above all if the list says that screen code changed but no picture did, or if a
-               view under "No longer checked" is still needed. If a picture would
-               help you with something else, such as whether a number is right, they are in
-               screenshots/changed/ (before and after) and screenshots/ (whole views).
-            5. If the change adds or edits docs/uat/, judge each case as the person who has to
-               do it. Blocking: steps that don't match what was built or can't be done on
-               the live app, and any case a test or a headless browser could settle (does
-               it show, is the number right, does the click work, does it fit). Those must
-               become automatic tests instead. Also check that what "Claude checked" claims
-               is really covered by a test or a browser check in this repo.
-            6. These are always blocking: a change under .github/ or .claude/, and
-               whatever this project lists here:
-               ${{ steps.settings.outputs.rules || '(nothing more)' }}
-
-            ${{ steps.before.outputs.last }}
-
-            The project's own checks already passed, so don't rerun them.
-            Set verdict to "changes" only for problems that should stop a merge;
-            put anything smaller in follow_ups, one plain sentence each, saying what the
-            user would notice. The user has to decide on every one, so only list what
-            would change what they see or do and is worth a build by itself: usually
-            none, at most three.
-            The summary is posted on the pull
-            request in Markdown: start with one plain sentence saying what the
-            change does for the user, then the problems, with file and line.
+          prompt: ${{ steps.prompt.outputs.review }}
           claude_args: |
             --model opus
             --max-turns 80

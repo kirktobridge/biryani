@@ -1,6 +1,6 @@
 # How updates reach projects
 
-Projects point at `@v1`. The workflows, scripts and Claude's instructions all come from
+Projects point at `@v1`. The workflows, scripts and [Claude's instructions](../look-up/prompts.md) all come from
 there, and only `policy.json` is read live. The [Release button](../how-to/release.md) moves `v1`.
 
 Each project updates itself at the start of its next run, with a plain script:
