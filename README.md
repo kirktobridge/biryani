@@ -124,7 +124,8 @@ It writes what it did to `timer.log` in that folder.
 ### Reading usage for free
 
 Optional. Without this, each run that has work spends one tiny Claude request on finding
-out how much of your plan is used. With it, the timer reads that every 5 minutes, for free.
+out how much of your plan is used. With it, the timer reads that every 5 minutes, for free. It also starts a project as soon as
+there is room again after a limit, instead of at its next turn.
 
 1. **Give the timer's key one more permission:** **Variables: Read and write**.
 2. **Install Claude Code in the timer's folder**, as the timer's user, with your folder in

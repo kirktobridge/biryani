@@ -16,6 +16,7 @@ GH_TOKEN is a key with Actions access to every project that has "every".
 Usage is only read if Claude Code is installed and signed in inside FOLDER (see README).
 It goes into each project's CLAUDE_USAGE variable, which needs Variables access too.
 Without it, a run asks Claude itself: scripts/claude-usage.sh.
+A project that was at its "max_usage" also gets one start as soon as there is room again.
 """
 import argparse
 import json
@@ -120,16 +121,37 @@ def say_once(folder, text):
         write(saved, text)
 
 
-def usage_round(folder, names, token, now):
-    """Never a reason not to start a project."""
+def limit_of(settings):
+    """The same rule as in policy.sh: a typo must never lift the limit."""
+    limit = settings.get("max_usage")
+    return int(limit) if type(limit) in (int, float) and 1 <= limit <= 100 else 70
+
+
+def read_full(folder):
+    """The projects that were at their limit the last time usage could be read."""
+    try:
+        return {name for name in json.loads((folder / "at-limit.json").read_text())
+                if isinstance(name, str)}
+    except (OSError, ValueError, TypeError):
+        return set()
+
+
+def write_full(folder, names):
+    if names != read_full(folder):
+        write(folder / "at-limit.json", json.dumps(sorted(names)))
+
+
+def usage_round(folder, limits, token, now):
+    """Shares the reading, and returns the projects that have room again. Never a reason
+    not to start a project."""
     if not (folder / ".local/bin/claude").exists():
-        return
+        return []
     usage = read_usage(folder)
     if isinstance(usage, str):
         say_once(folder, f"Usage: {usage}")
-        return
+        return []  # not a sign that there is room
     problems = []
-    for name in names:
+    for name in limits:
         try:
             share_usage(name, token, usage, now)
         except urllib.error.HTTPError as problem:
@@ -140,6 +162,11 @@ def usage_round(folder, names, token, now):
         except OSError as problem:
             problems.append(f"{name}: could not reach GitHub: {problem}")
     say_once(folder, "Usage: " + ("; ".join(problems) or "read and shared with the projects"))
+    full = {name for name, limit in limits.items() if max(usage) >= limit}
+    room = [name for name in limits if name in read_full(folder) and name not in full]
+    # These stay on the list until they are really started.
+    write_full(folder, full | set(room))
+    return room
 
 
 def start(name, token):
@@ -166,7 +193,7 @@ def main(arguments=None, now=None):
         sys.exit("There is no key. Put it in GH_TOKEN.")
 
     policy, starts, failed = read_policy(folder), read_starts(folder), False
-    due_now, active = [], []
+    due_now, limits, room = [], {}, []
     for name, own in policy["projects"].items():
         settings = {**{k: v for k, v in policy.items() if k != "projects"},
                     **(own if isinstance(own, dict) else {})}
@@ -192,7 +219,7 @@ def main(arguments=None, now=None):
                 + (f"last started {last.astimezone():%a %H:%M}, " if last else "never started, ")
                 + ("due now" if due else f"next at {after:%a %H:%M}"))
             continue
-        active.append(name)
+        limits[name] = limit_of(settings)
         if due:
             due_now.append(name)
 
@@ -204,11 +231,11 @@ def main(arguments=None, now=None):
 
     # First, so that the runs started below see the newest numbers.
     try:
-        usage_round(folder, active, token, now)
+        room = usage_round(folder, limits, token, now)
     except Exception as problem:  # whatever it is, starting projects matters more
         say(f"Usage: something went wrong: {problem}")
 
-    for name in due_now:
+    for name in due_now + [name for name in room if name not in due_now]:
         try:
             start(name, token)
         except urllib.error.HTTPError as problem:
@@ -227,7 +254,9 @@ def main(arguments=None, now=None):
             starts[name] = now
             write(folder / "last-starts.json",
                   json.dumps({n: w.isoformat() for n, w in starts.items()}, indent=2))
-            say(f"{name}: started")
+            if name in room:
+                write_full(folder, read_full(folder) - {name})
+            say(f"{name}: started" + (", because there is room again" if name in room else ""))
     return 1 if failed else 0
 
 

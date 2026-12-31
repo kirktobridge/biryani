@@ -137,7 +137,8 @@ that does becomes `v2`, and projects on `v1` keep running as they are.
 - The home server reads your usage every 5 minutes with Claude Code's own `/usage`, which
   costs nothing, and saves it in each project as the `CLAUDE_USAGE` variable. A run without a
   reading from the last 15 minutes sends Claude one tiny request instead. Its summary says
-  which it was. The server needs [a Claude login](../README.md#reading-usage-for-free) for this.
+  which it was. After a project was at its limit, the server also starts it within about five
+  minutes of there being room again, instead of at its next turn. The server needs [a Claude login](../README.md#reading-usage-for-free) for this.
 - If your usage can't be read, automatic runs skip their turn too. The first time leaves an
   issue, the second time in a row notifies you, and it closes itself once a reading works.
   Runs you start by hand go ahead.
