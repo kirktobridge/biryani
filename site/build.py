@@ -7,7 +7,7 @@ The site follows main, and projects follow the last release. A page that changed
 says so, which needs a checkout with every tag.
 
 A new .md file anywhere in docs/ gets a page and a place in the menu by itself. Its first
-heading is its name. The menu follows the order of the links in the README, then the rest.
+heading is its name. The menu has the map first, then the order of the links in the README, then the rest.
 Every link is relative, so the site works at any address.
 Needs markdown-it-py (requirements.txt).
 """
@@ -125,11 +125,11 @@ def build(root, out):
             new = f"{GITHUB}/{'tree' if (root / target).is_dir() else 'blob'}/main/{target}"
         return html.escape(new + ("#" + anchor if anchor else ""))
 
-    # The README's own order, then whatever it doesn't mention.
+    # The map, the README's own order, then whatever it doesn't mention.
     menu = [("README.md", "Start here")]
     listed = [posixpath.normpath(unquote(link.partition("#")[0]))
               for kind, link in LINK.findall(pages["README.md"][1]) if kind == "href"]
-    for source in dict.fromkeys(listed + [MAP] + sources):
+    for source in dict.fromkeys([MAP] + listed + sources):
         if source == MAP:
             menu.append((MAP, "The map"))
         elif source in pages and source != "README.md":
