@@ -628,6 +628,10 @@ looks('an old part with an old flaw',[('a',[{**B(1,'yes'),'part_before':'yes'}])
 looks('a screen that main does not have: a part that others share',[('a',[{**B(1,'unknown'),'part_before':'yes'}])],lambda x:x['verdict']=='pass',pre=MADE)
 looks('another view that is not sure',[('b',[B(1,'unknown')])],lambda x:x['verdict']=='pass',pre=MADE)
 looks('a criterion that does not exist',[('a',[B(0)])],lambda x:x['verdict']=='pass')
+PLAN_=lambda c,w='yes':{**B(c),'still_a_flaw':w}
+looks('what the plan asks for is only noted, and the rest goes back',[('a',[PLAN_(1,'no'),{**PLAN_(1),'what':'wide'}])],lambda x:x['verdict']=='changes' and 'wide' in x['summary'] and 'huge' not in x['summary'] and x['notes']==['Meant that way, says the plan: huge (a)'])
+looks('nothing but what the plan asks for',[('a',[PLAN_(1,'no'),PLAN_(3,'no')])],lambda x:x['verdict']=='pass' and 'looks' not in x and len(x['notes'])==2)
+looks('the plan is no excuse for what was measured',[('a',[PLAN_(1,'no')])],lambda x:x['verdict']=='changes' and 'cut off' in x['summary'],found=CUT)
 looks('nothing wrong',[('a',[])],lambda x:x=={'verdict':'pass','summary':'S','follow_ups':['f'],'notes':[]})
 looks('measured, without any pictures',[],lambda x:x['verdict']=='changes' and 'Text is cut off: p "x" (a, b). A script measured this.' in x['summary'],found=CUT,look=False)
 looks('second time still goes back',[('a',[B(1)])],lambda x:x['verdict']=='changes',rounds=1)
@@ -649,6 +653,15 @@ seen('not compared',['a','b'],['screenshots/b.png'],'Pictures: the reviewer open
 seen('no pictures, no line',[],[],'')
 seen('no record, no line',['a'],[],'',record=False)
 res.append(run(V_POST,'pictures: the line is in the review',[],{**E,'RUN_URL':'u','PICTURES':'Pictures: x.','RESULT':json.dumps({'verdict':'pass','summary':'s'})},want=lambda r,o,l,t:r.returncode==0 and '\ns\n\nPictures: x.\n\n[Screens' in open(t+'/comment.md').read()))
+
+# ---- plan-of.sh ----
+def plan_of(name,change,want):
+    if ONLY not in 'plan: '+name: return
+    d=tempfile.mkdtemp(); sh(f"git init -q -b main .; {IDENT} mkdir -p docs/backlog docs/plans; printf -- '---\\nid: B-1\\nplan: [Plan](plans/a.md)\\n---\\nItem one.\\n' > docs/backlog/B-1.md; echo 'Plan A.' > docs/plans/a.md; echo 'Plan B.' > docs/plans/b.md; echo x > docs/backlog/ORDER.md; git add -A; git commit -qm base; git update-ref refs/remotes/origin/main HEAD; {change}; git add -A; git commit -q --allow-empty -m change",d)
+    r=subprocess.run([ROOT+'/scripts/plan-of.sh'],cwd=d,text=True,capture_output=True); tell('plan: '+name,r.returncode==0 and want(r.stdout),r)
+plan_of('the item and its plan, as they are on main','echo more >> docs/backlog/B-1.md; echo "It may be ugly." > docs/plans/a.md',lambda o:'Item one.' in o and o.count('Plan A.')==1 and 'ugly' not in o and 'more' not in o and 'Plan B' not in o)
+plan_of('a plan by itself','echo y >> docs/plans/b.md',lambda o:o=='# docs/plans/b.md\n\nPlan B.\n\n')
+plan_of('only new files, the order, or code: nothing','echo y > docs/backlog/new-x.md; echo y > docs/backlog/ORDER.md; echo y > code',lambda o:o=='')
 
 # sync.sh against a real repo that stands in for the project on GitHub.
 MARK='<!-- biryani:behind '

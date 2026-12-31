@@ -48,6 +48,7 @@ the docs only say what is built and what is planned. What isn't on it has been s
 
 - Measuring what is cut off, overlaps or can't be reached, and sending that back. The rest of the look
   at the pictures has been seen
+- A flaw that becomes a note because the plan asks for it
 - The line under a review when screen code changed but no picture did
 - A picture merged after two rounds that still looked off, showing up in the next playtest's Q&A
 

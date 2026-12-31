@@ -42,8 +42,9 @@ less usage, then speed.
 
 - **The owner's finds as test cases**, replayed before the instructions change, counting misses and
   false alarms. The runner lives here, the list in the project: which version, and what was wrong.
-- **Exempt what he asked for.** If the plan literally asks for something that breaks a criterion, the
-  code reviewer quotes that line, and it becomes a note.
+- **Judge flaws against the plan** (built on 2026-12-31). After it listed the flaws, the Claude that looks
+  at the pictures reads the plan and says for each whether it still is one. The owner chose this over
+  exact quotes that a script checks: one instruction is enough.
 
 **Third**, with what the score says
 
@@ -122,6 +123,20 @@ now also says whether that very part was there before, and the script decides.
 | The stray box (`c8581a5`) | 2 | 0, and rightly so: it was there before |
 
 Not repeated with these instructions: `7ba9d20`, `5c13088`, `3654dbc`, `a0b5c6c`, `9672f5d`.
+
+## Judging flaws against the plan, tried on past changes
+
+On 2026-12-31. Scheddy #198 went back twice for dashed outlines that its plan asks for.
+
+| With the final instructions | Runs | Result |
+|---|---|---|
+| The outlines in #198 | 3 | Noted each time. One run sent the change back for something else, the outline around "Holds" |
+| Wide Leave balance panel (`75caa15`) | 3 | Sent back each time |
+| Huge "Mobile layout" button (`dda6494`) | 3 | The button itself was sent back once and noted twice: its plan wants it "big enough to tap without zooming" |
+| `700836b`, `ccab379`, both liked | 2 | Passed |
+
+What didn't work: telling Claude to leave a flaw out if the plan wants it. It then left out more than
+that, without a word: the wide panel went back in only 2 of 5 runs.
 
 ## What it costs today
 

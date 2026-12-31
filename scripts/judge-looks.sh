@@ -18,11 +18,13 @@ jq -nc --argjson review "$RESULT" --argjson looks "${LOOKS:-null}" --argjson fou
   # not fine because the one next to it always looked that way.
   def new($view): .before == "no" or .part_before == "no" or (([.before, .part_before] | index("yes")) == null and ($made | index($view)) != null);
   [($looks.pictures // [])[] | (.name | split("/") | last | rtrimstr(".png") | plain) as $view | .broken[] | select(new($view)) | . + {view: $view}] as $new
-  | ([$new[] | select(.criterion >= 1 and .criterion <= $send_back)] | group_by(.criterion)
+  | ([$new[] | select(.criterion >= 1 and .criterion <= $send_back and .still_a_flaw != "no")] | group_by(.criterion)
       | map("\(.[0].what | plain) Where: \(.[0].where | plain) (\(views)). Good would be: \(.[0].good | plain)")) as $off
   | ($found | group_by(.what) | map("\(.[0].what | plain) (\(views)). A script measured this.")) as $broken
   | ($off + $broken) as $problems
-  | ([$new[] | select(.criterion > $send_back)] | group_by(.criterion) | map("\(.[0].what | plain) (\(views))")) as $notes
+  | (([$new[] | select(.criterion > $send_back and .still_a_flaw != "no")] | group_by(.criterion) | map("\(.[0].what | plain) (\(views))"))
+    # What the plan wants is not a flaw. It is still noted, so that nothing disappears without a word.
+    + ([$new[] | select(.criterion >= 1 and .still_a_flaw == "no")] | group_by(.criterion) | map("Meant that way, says the plan: \(.[0].what | plain) (\(views))"))) as $notes
   | $review | del(.pictures) | .notes = $notes
   | if ($problems | length) == 0 then .
     elif $rounds >= 2 then .follow_ups = ((.follow_ups // []) + $problems[:3])
