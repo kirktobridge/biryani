@@ -9,8 +9,10 @@ merges what passes, and comes back to you with a short Q&A when it needs you.
   <img alt="The development loop: ideas go through a check into a backlog, an automatic loop builds and merges them, and feedback becomes new items." src="docs/loop-light.svg">
 </picture>
 
-- [The map](docs/map): the same picture, but you can click into every step. GitHub only shows
-  its code: to use it, download the repo and open `docs/map/index.html`
+**[Read this as a website](https://kirktobridge.github.io/biryani/)**, with all the docs and the map.
+
+- [The map](https://kirktobridge.github.io/biryani/map/): the same picture, but you can click
+  into every step
 - [How it works](docs/HOW-IT-WORKS.md): what each part does, and your part in it
 - [The brain](docs/BRAIN.md): where sharing your Claude usage across projects is heading
 - [Roadmap](docs/ROADMAP.md): what is proven, what is next, and what was decided
