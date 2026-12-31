@@ -46,16 +46,10 @@ the docs only say what is built and what is planned. What isn't on it has been s
 
 ## How an app looks
 
-- A separate look at the pictures that only says which criteria are broken, a script that decides what
-  goes back, and measuring what is cut off, overlaps or can't be reached. Tried on past changes: it
-  caught the stray box, the huge button and the wide panels, and sent back 1 in 12 of what he liked
-- Opening the same list of screens in both versions, the builder comparing them before it opens the
-  pull request, the score of the reviews, and the warning when screen code changed but no picture did.
-  Tried on nine past changes: see [VISUAL-REVIEW.md](docs/where-its-going/VISUAL-REVIEW.md#the-first-release-tried-on-past-changes)
-- A review with the first release of the visual review, with the builder having compared the screens itself
-- The score counting something the owner found. It counts from the first feedback sorted after that release
-- An item sent back for its looks, and fixed
-- The look being skipped because nothing changed
+- Measuring what is cut off, overlaps or can't be reached, and sending that back. The rest of the look
+  at the pictures has been seen
+- The line under a review when screen code changed but no picture did
+- A picture merged after two rounds that still looked off, showing up in the next playtest's Q&A
 
 ## Biryani itself
 
