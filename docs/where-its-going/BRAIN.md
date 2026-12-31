@@ -6,7 +6,7 @@ much, the way you want your usage shared. Today each project looks after itself.
 ## Today
 
 - `policy.json` holds the limits for every project, and each run reads it live.
-- One [timer](../scripts/timer.py), run by the home server, starts each project as often as
+- One [timer](../../scripts/timer.py), run by the home server, starts each project as often as
   its `every` says, and runs then go back to back. There is no other timer.
 - Projects don't know about each other. With two of them, both can start at 69% and go
   past the limit together, and whichever is quicker gets the most.
@@ -56,7 +56,7 @@ one place too: `scripts/policy.sh`.
 ## Replacing the home server's script
 
 *First step built 2026-12-28, and working on the real server since that evening.* The
-server only keeps a few lines that fetch and run [timer.py](../scripts/timer.py) from the
+server only keeps a few lines that fetch and run [timer.py](../../scripts/timer.py) from the
 released version, and `every` in `policy.json` says how often each project starts. The
 conductor can grow from that script: it already runs often, sees every project, and
 arrives on the server by itself.

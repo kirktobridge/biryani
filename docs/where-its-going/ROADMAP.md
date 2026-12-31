@@ -59,7 +59,7 @@ limit and going on after it reset, and the home server reading usage for free.
   Tried on nine past changes: see [VISUAL-REVIEW.md](VISUAL-REVIEW.md#the-first-release-tried-on-past-changes)
 - Going back with the Release button, and Release refusing a version that doesn't fit
 - The one issue when a project is behind
-- Claude being started on a pull request that has no stamp for [the map](map). The hook that
+- Claude being started on a pull request that has no stamp for [the map](../map). The hook that
   stops a push was seen working on 2026-12-29
 - Sorting out a clash with `main`: a script now merges `main` before Claude starts. Before
   that Claude was told to, but wasn't allowed to, so every clash ended up with the owner
@@ -110,10 +110,10 @@ After that:
    up, Biryani probably replaces the owner's older Consultant project.
 4. **[The brain](BRAIN.md)**: share usage between projects. Only matters with two.
 
-**A website for the docs and the map**, asked for by the owner on 2026-12-31: built, not online yet. It
-updates after a merge, and a page that is newer than the current release says so. It
-goes to `kirktobridge.github.io/biryani` once Pages is switched on. After that: group the docs by what
-a reader needs ([Diátaxis](https://diataxis.fr/)). Starlight was considered and can wait until there
+**A website for the docs and the map**, asked for by the owner on 2026-12-31: online since then. It
+updates after a merge, and a page that is newer than the current release says so. The
+docs are grouped by what a reader needs, after [Diátaxis](https://diataxis.fr/). The rebuild after a
+Release hasn't been seen yet. Starlight was considered and can wait until there
 are 15 to 20 pages, or a need for search.
 
 Parked: a [private live view](BRAIN.md), and a daily check-in that books feedback time.

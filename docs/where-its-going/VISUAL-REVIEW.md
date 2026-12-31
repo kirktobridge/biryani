@@ -1,7 +1,7 @@
 # The visual review: what's next
 
 A plan, agreed with the owner on 2026-12-30. What works today is in
-[HOW-IT-WORKS.md](HOW-IT-WORKS.md#checking-the-screens). He wants to catch more before he sees it, then
+[How screens are checked](../understand/checking-screens.md). He wants to catch more before he sees it, then
 less usage, then speed.
 
 ## The process we're aiming for

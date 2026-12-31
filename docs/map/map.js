@@ -32,7 +32,7 @@ site:['io','Live site','what you use','After a merge, the loop tells the project
 uat:['process','UAT',"one feature,\n'ask me' items"],
 ready:['doc','Ready to playtest','waits, costs nothing','An issue with one Start box. It appears once, when nothing is left to build. It never goes out of date. Close it without starting to skip the round.','scripts/playtest-state.sh'],
 playtest:['process','Playtest','whole app, Q&A,\nbuilding pauses'],
-checkin:['process','Daily check-in','books calendar time','Planned, not built. It would book time in your calendar for feedback.','docs/ROADMAP.md'],
+checkin:['process','Daily check-in','books calendar time','Planned, not built. It would book time in your calendar for feedback.','docs/where-its-going/ROADMAP.md'],
 comments:['io','You comment\nand close','the issue','Closing the issue means you are done. Ticks and comments both count as answers. If something needs back and forth, a link in the issue opens a chat, and that closes the issue for you. Only you and people with access are listened to, because the project is public.','scripts/decide.sh'],
 release:['process','Release button','tests, moves v1'],
 update:['process','Self-update','before each run']};

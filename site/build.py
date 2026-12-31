@@ -7,7 +7,9 @@ The site follows main, and projects follow the last release. A page that changed
 says so, which needs a checkout with every tag.
 
 A new .md file anywhere in docs/ gets a page and a place in the menu by itself. Its first
-heading is its name. The menu has the map first, then the order of the links in the README, then the rest.
+heading is its name, and its folder is its group. Within a group, the menu follows the order of
+the links in the README, then the rest. A file that starts with HIDDEN gets a page, but no place
+in the menu. The links in CLAUDE.md are checked too, because Claude finds the docs through it.
 Every link is relative, so the site works at any address.
 Needs markdown-it-py (requirements.txt).
 """
@@ -26,6 +28,9 @@ from markdown_it import MarkdownIt
 
 GITHUB = "https://github.com/kirktobridge/biryani"
 MAP = "docs/map"
+GROUPS = {"get-started": "Get started", "how-to": "How to", "look-up": "Look up", "understand": "Understand",
+          "where-its-going": "Where it's going"}
+HIDDEN = "<!-- not in the menu -->"
 LINK = re.compile(r'\b(href|src|srcset)="([^"]*)"')
 
 
@@ -37,6 +42,14 @@ def address(source):
         return "map/index.html"
     path = source.removeprefix("docs/")
     return path[:-3].lower() + ".html" if path.endswith(".md") else path
+
+
+def group(source):
+    """The folder in docs/ is the group. One that isn't in GROUPS goes last, under its own name."""
+    if source in ("README.md", MAP):
+        return "Get started" if source == "README.md" else "Understand"
+    folder = source.split("/")[1] if source.count("/") > 1 else "more"
+    return GROUPS.get(folder, folder.replace("-", " ").capitalize())
 
 
 def between(page, target):
@@ -126,24 +139,31 @@ def build(root, out):
         return html.escape(new + ("#" + anchor if anchor else ""))
 
     # The map, the README's own order, then whatever it doesn't mention.
-    menu = [("README.md", "Start here")]
+    menu = {name: [] for name in GROUPS.values()}
+    menu["Get started"].append(("README.md", "Start here"))
     listed = [posixpath.normpath(unquote(link.partition("#")[0]))
               for kind, link in LINK.findall(pages["README.md"][1]) if kind == "href"]
     for source in dict.fromkeys([MAP] + listed + sources):
         if source == MAP:
-            menu.append((MAP, "The map"))
-        elif source in pages and source != "README.md":
-            menu.append((source, pages[source][0]))
+            menu["Understand"].append((MAP, "The map"))
+        elif source in pages and source != "README.md" and not pages[source][1].startswith(HIDDEN):
+            menu.setdefault(group(source), []).append((source, pages[source][0]))
+
+    if (root / "CLAUDE.md").exists():
+        for _, link in LINK.findall(read(root / "CLAUDE.md")[1]):
+            convert("CLAUDE.md", "href", link)
 
     shell = (Path(__file__).parent / "page.html").read_text(encoding="utf-8")
     for source, (name, body, headings) in pages.items():
         page = address(source)
         items = []
-        for other, label in menu:
-            here = other == source
-            items.append(f'<li><a href="{html.escape(between(page, address(other)))}"'
-                         f'{" aria-current=page" if here else ""}>{html.escape(label)}</a>')
-            items.append("</li>")
+        for title, entries in menu.items():
+            if entries:
+                items.append(f"<b>{html.escape(title)}</b><ul>")
+                for other, label in entries:
+                    items.append(f'<li><a href="{html.escape(between(page, address(other)))}"'
+                                 f'{" aria-current=page" if other == source else ""}>{html.escape(label)}</a></li>')
+                items.append("</ul>")
         contents = "".join(f'<li><a href="#{slug}">{html.escape(text)}</a></li>'
                            for level, slug, text in headings if level == 2)
         if contents:

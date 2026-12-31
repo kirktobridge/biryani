@@ -1,7 +1,7 @@
 # Has a second Claude review the pull requests that build.yml opened (branches named
 # auto/*), and merges them if they pass. A project calls this after its own checks:
 # see templates/.
-# How it fits together: docs/HOW-IT-WORKS.md
+# How it fits together: docs/understand/what-a-run-does.md
 name: Review
 
 on:

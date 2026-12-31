@@ -38,7 +38,7 @@ something to show for it.
 - Remove what's gone. A new box on the main map also needs a place in `SPOT`, a group in
   `GROUPS`, and a status.
 - **Statuses** are in `docs/map/status.js`. "working" only once it has been seen for real,
-  and `docs/ROADMAP.md` should agree. New things start as "built".
+  and `docs/where-its-going/ROADMAP.md` should agree. New things start as "built".
 - Run `node docs/map/export.js` and commit the SVGs. The README's picture is an export of the
   map, so there is nothing to draw there.
 
