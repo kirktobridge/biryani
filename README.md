@@ -42,6 +42,6 @@ first project to run on it.
 
 **Where it's going**
 
-- [Roadmap](docs/where-its-going/ROADMAP.md): what is proven, what is next, and what was decided
+- [Roadmap](docs/where-its-going/ROADMAP.md): the goal, what is next, and what was decided
 - [The brain](docs/where-its-going/BRAIN.md): sharing your Claude usage across projects (a plan)
 - [The visual review](docs/where-its-going/VISUAL-REVIEW.md): judging how an app looks (a plan)

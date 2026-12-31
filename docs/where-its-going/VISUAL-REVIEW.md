@@ -131,10 +131,3 @@ Not repeated with these instructions: `7ba9d20`, `5c13088`, `3654dbc`, `a0b5c6c`
 | Looking at the pictures, #186 | $0.35, two pictures |
 | Reviewing the code, #186 | $0.45 |
 | The whole review of a similar item before v1.15 | $0.30 |
-
-## Not seen for real yet
-
-- The builder comparing the screens itself, and a review with this release.
-- The score counting something the owner found. It counts from the first feedback sorted after this.
-- An item sent back for its looks, and fixed.
-- The look being skipped because nothing changed.

@@ -192,7 +192,7 @@ def build(root, out):
     top = '<a href="../index.html" style="display:inline-block;padding:8px 0;color:var(--soft)">← All docs</a>'
     if MAP in ahead:
         top += ('<p style="max-width:none;padding:10px 14px;border-radius:10px;color:var(--ink);'
-                f'background:var(--built);border:1px solid var(--built-l)">{notice(release, MAP)}</p>')
+                f'background:light-dark(#fffbeb,#271c06);border:1px solid light-dark(#fcd34d,#78530f)">{notice(release, MAP)}</p>')
     page.write_text(drawn.replace("<main>", "<main>" + top, 1), encoding="utf-8")
     if state is None:
         print("No tags here, so nothing says whether a page is newer than the release.")

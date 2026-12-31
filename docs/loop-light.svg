@@ -11,12 +11,9 @@
 <text x="1234.2" y="8" font-size="14" font-weight="400" fill="#59636e" text-anchor="start" >You (2)</text>
 <circle cx="1104.8" cy="3" r="6" fill="none" stroke="#6b7280" stroke-width="1.8" stroke-dasharray="2.6 2.1"/>
 <text x="1118.8" y="8" font-size="14" font-weight="400" fill="#59636e" text-anchor="start" >Planned (1)</text>
-<circle cx="834" cy="3" r="6" fill="none" stroke="#a16207" stroke-width="1.8"/>
-<path d="M834 -3a6 6 0 0 1 0 12z" fill="#a16207"/>
-<text x="848" y="8" font-size="14" font-weight="400" fill="#59636e" text-anchor="start" >Built, not seen for real yet (4)</text>
-<circle cx="600.2" cy="3" r="7" fill="#16803f"/>
-<path d="M597.2 3l2.2 2.3 4-4.6" fill="none" stroke="#fff" stroke-width="1.8"/>
-<text x="614.2" y="8" font-size="14" font-weight="400" fill="#59636e" text-anchor="start" >Working, seen for real (15)</text>
+<circle cx="996.8" cy="3" r="7" fill="#16803f"/>
+<path d="M993.8 3l2.2 2.3 4-4.6" fill="none" stroke="#fff" stroke-width="1.8"/>
+<text x="1010.8" y="8" font-size="14" font-weight="400" fill="#59636e" text-anchor="start" >Built (19)</text>
 <g >
 <path d="M36 84H1274A16 16 0 0 1 1290 100V208A16 16 0 0 1 1274 224H36A16 16 0 0 1 20 208V100A16 16 0 0 1 36 84Z" fill="#f6f8fa" stroke="#d8dee4" stroke-width="1.5"/>
 <g>
@@ -139,14 +136,14 @@
 </g>
 <g>
 <g>
-<path d="M295 130H475A5 5 0 0 1 480 135V201A5 5 0 0 1 475 206H295A5 5 0 0 1 290 201V135A5 5 0 0 1 295 130Z" transform="translate(6 6)" fill="#fef3c7" stroke="#d99a1c" stroke-width="1.6"/>
-<path d="M295 130H475A5 5 0 0 1 480 135V201A5 5 0 0 1 475 206H295A5 5 0 0 1 290 201V135A5 5 0 0 1 295 130Z" fill="#fef3c7" stroke="#d99a1c" stroke-width="1.7" stroke-linejoin="round" />
+<path d="M295 130H475A5 5 0 0 1 480 135V201A5 5 0 0 1 475 206H295A5 5 0 0 1 290 201V135A5 5 0 0 1 295 130Z" transform="translate(6 6)" fill="#dcfce7" stroke="#22a35a" stroke-width="1.6"/>
+<path d="M295 130H475A5 5 0 0 1 480 135V201A5 5 0 0 1 475 206H295A5 5 0 0 1 290 201V135A5 5 0 0 1 295 130Z" fill="#dcfce7" stroke="#22a35a" stroke-width="1.7" stroke-linejoin="round" />
 <text x="385" y="157" font-size="15" font-weight="600" fill="#1f2328" text-anchor="middle" >Interview</text>
 <text x="385" y="175" font-size="13" font-weight="400" fill="#59636e" text-anchor="middle" >a live chat, or a form</text>
 <text x="385" y="191" font-size="13" font-weight="400" fill="#59636e" text-anchor="middle" >for small things</text>
 <circle cx="477" cy="132" r="11" fill="#fff"/>
-<circle cx="477" cy="132" r="6" fill="none" stroke="#a16207" stroke-width="1.8"/>
-<path d="M477 126a6 6 0 0 1 0 12z" fill="#a16207"/>
+<circle cx="477" cy="132" r="7" fill="#16803f"/>
+<path d="M474 132l2.2 2.3 4-4.6" fill="none" stroke="#fff" stroke-width="1.8"/>
 </g>
 </g>
 <g>
@@ -293,24 +290,24 @@
 </g>
 <g>
 <g>
-<path d="M265 755H435V829C392.5 813 307.5 847 265 831Z" fill="#fef3c7" stroke="#d99a1c" stroke-width="1.7" stroke-linejoin="round" />
+<path d="M265 755H435V829C392.5 813 307.5 847 265 831Z" fill="#dcfce7" stroke="#22a35a" stroke-width="1.7" stroke-linejoin="round" />
 <text x="350" y="788" font-size="15" font-weight="600" fill="#1f2328" text-anchor="middle" >Ready to playtest</text>
 <text x="350" y="806" font-size="13" font-weight="400" fill="#59636e" text-anchor="middle" >waits, costs nothing</text>
 <circle cx="432" cy="757" r="11" fill="#fff"/>
-<circle cx="432" cy="757" r="6" fill="none" stroke="#a16207" stroke-width="1.8"/>
-<path d="M432 751a6 6 0 0 1 0 12z" fill="#a16207"/>
+<circle cx="432" cy="757" r="7" fill="#16803f"/>
+<path d="M429 757l2.2 2.3 4-4.6" fill="none" stroke="#fff" stroke-width="1.8"/>
 </g>
 </g>
 <g>
 <g>
-<path d="M500 756H660A5 5 0 0 1 665 761V831A5 5 0 0 1 660 836H500A5 5 0 0 1 495 831V761A5 5 0 0 1 500 756Z" transform="translate(6 6)" fill="#fef3c7" stroke="#d99a1c" stroke-width="1.6"/>
-<path d="M500 756H660A5 5 0 0 1 665 761V831A5 5 0 0 1 660 836H500A5 5 0 0 1 495 831V761A5 5 0 0 1 500 756Z" fill="#fef3c7" stroke="#d99a1c" stroke-width="1.7" stroke-linejoin="round" />
+<path d="M500 756H660A5 5 0 0 1 665 761V831A5 5 0 0 1 660 836H500A5 5 0 0 1 495 831V761A5 5 0 0 1 500 756Z" transform="translate(6 6)" fill="#dcfce7" stroke="#22a35a" stroke-width="1.6"/>
+<path d="M500 756H660A5 5 0 0 1 665 761V831A5 5 0 0 1 660 836H500A5 5 0 0 1 495 831V761A5 5 0 0 1 500 756Z" fill="#dcfce7" stroke="#22a35a" stroke-width="1.7" stroke-linejoin="round" />
 <text x="580" y="785" font-size="15" font-weight="600" fill="#1f2328" text-anchor="middle" >Playtest</text>
 <text x="580" y="803" font-size="13" font-weight="400" fill="#59636e" text-anchor="middle" >whole app, Q&amp;A,</text>
 <text x="580" y="819" font-size="13" font-weight="400" fill="#59636e" text-anchor="middle" >building pauses</text>
 <circle cx="662" cy="758" r="11" fill="#fff"/>
-<circle cx="662" cy="758" r="6" fill="none" stroke="#a16207" stroke-width="1.8"/>
-<path d="M662 752a6 6 0 0 1 0 12z" fill="#a16207"/>
+<circle cx="662" cy="758" r="7" fill="#16803f"/>
+<path d="M659 758l2.2 2.3 4-4.6" fill="none" stroke="#fff" stroke-width="1.8"/>
 </g>
 </g>
 <g>
@@ -357,14 +354,14 @@
 </g>
 <g>
 <g>
-<path d="M30 434H200A5 5 0 0 1 205 439V513A5 5 0 0 1 200 518H30A5 5 0 0 1 25 513V439A5 5 0 0 1 30 434Z" transform="translate(6 6)" fill="#fef3c7" stroke="#d99a1c" stroke-width="1.6"/>
-<path d="M30 434H200A5 5 0 0 1 205 439V513A5 5 0 0 1 200 518H30A5 5 0 0 1 25 513V439A5 5 0 0 1 30 434Z" fill="#fef3c7" stroke="#d99a1c" stroke-width="1.7" stroke-linejoin="round" />
+<path d="M30 434H200A5 5 0 0 1 205 439V513A5 5 0 0 1 200 518H30A5 5 0 0 1 25 513V439A5 5 0 0 1 30 434Z" transform="translate(6 6)" fill="#dcfce7" stroke="#22a35a" stroke-width="1.6"/>
+<path d="M30 434H200A5 5 0 0 1 205 439V513A5 5 0 0 1 200 518H30A5 5 0 0 1 25 513V439A5 5 0 0 1 30 434Z" fill="#dcfce7" stroke="#22a35a" stroke-width="1.7" stroke-linejoin="round" />
 <text x="115" y="465" font-size="15" font-weight="600" fill="#1f2328" text-anchor="middle" >Stuck</text>
 <text x="115" y="483" font-size="13" font-weight="400" fill="#59636e" text-anchor="middle" >it stops and</text>
 <text x="115" y="499" font-size="13" font-weight="400" fill="#59636e" text-anchor="middle" >assigns it to you</text>
 <circle cx="202" cy="436" r="11" fill="#fff"/>
-<circle cx="202" cy="436" r="6" fill="none" stroke="#a16207" stroke-width="1.8"/>
-<path d="M202 430a6 6 0 0 1 0 12z" fill="#a16207"/>
+<circle cx="202" cy="436" r="7" fill="#16803f"/>
+<path d="M199 436l2.2 2.3 4-4.6" fill="none" stroke="#fff" stroke-width="1.8"/>
 </g>
 </g>
 <text x="920" y="161" font-size="13" font-weight="500" fill="#59636e" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="6" stroke-linejoin="round">OK: &quot;just ship&quot; or &quot;ask me&quot;</text>

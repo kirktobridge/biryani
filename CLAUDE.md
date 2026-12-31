@@ -5,8 +5,8 @@ the owner spends his time on ideas, feedback and product vision.
 
 ## What to read
 
-Before changing anything, read [the roadmap](docs/where-its-going/ROADMAP.md): goals, what's proven,
-what's next, decisions made. Then only the pages about what you touch:
+Before changing anything, read [the roadmap](docs/where-its-going/ROADMAP.md): goals, what's next,
+decisions made. Then only the pages about what you touch:
 
 | Touching | Read |
 |---|---|
@@ -61,7 +61,10 @@ what's next, decisions made. Then only the pages about what you touch:
   before you push: it covers both, and leaves a `Map:` and a `Docs:` line. A hook stops the push otherwise, and `map.yml` checks it again on the pull request.
 - `node tests/test_map.js` checks that the map draws. `node docs/map/export.js` saves it as the
   README's picture. Never edit those SVGs. The tests fail if they're behind the map.
-- A box is only "working" once it has been seen for real. That's set in `docs/map/status.js`.
+- **[NOT-SEEN-YET.md](NOT-SEEN-YET.md)** lists what is built but nobody has seen working for real. Read it
+  when you look at real runs, issues or pull requests, or when the owner says what happened: if one of
+  them shows up, take it off the list, with the link in the commit message. Add a line when you build
+  something that the tests can only imitate. The docs and the map just say "built" or "planned".
 
 ## Gotchas
 
