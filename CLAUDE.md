@@ -56,9 +56,9 @@ what's next, decisions made. Then only the pages about what you touch:
 
 - `python3 tests/test_scripts.py` runs every script against a stand-in for GitHub. Add
   cases for what you change.
-- **The map** in `docs/map/` shows the owner how all this works, in plain steps. Changed
-  anything but docs or tests? Use the `update-map` skill before you push. A hook stops the
-  push otherwise, and `map.yml` checks it again on the pull request.
+- **The map** in `docs/map/` shows the owner how all this works, in plain steps, and the pages in
+  `docs/` say it in more detail. Changed anything but docs or tests? Use the `update-map` skill
+  before you push: it covers both, and leaves a `Map:` and a `Docs:` line. A hook stops the push otherwise, and `map.yml` checks it again on the pull request.
 - `node tests/test_map.js` checks that the map draws. `node docs/map/export.js` saves it as the
   README's picture. Never edit those SVGs. The tests fail if they're behind the map.
 - A box is only "working" once it has been seen for real. That's set in `docs/map/status.js`.

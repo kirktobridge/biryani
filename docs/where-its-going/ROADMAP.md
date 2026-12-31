@@ -59,7 +59,7 @@ limit and going on after it reset, and the home server reading usage for free.
   Tried on nine past changes: see [VISUAL-REVIEW.md](VISUAL-REVIEW.md#the-first-release-tried-on-past-changes)
 - Going back with the Release button, and Release refusing a version that doesn't fit
 - The one issue when a project is behind
-- Claude being started on a pull request that has no stamp for [the map](../map). The hook that
+- Claude being started on a pull request that has no stamp for [the map](../map) or the docs. The hook that
   stops a push was seen working on 2026-12-29
 - Sorting out a clash with `main`: a script now merges `main` before Claude starts. Before
   that Claude was told to, but wasn't allowed to, so every clash ended up with the owner
@@ -164,7 +164,8 @@ Parked: a [private live view](BRAIN.md), and a daily check-in that books feedbac
   round so far. Keeping the builder's whole conversation would put it in public and cost more to reread.
 - **The loop never edits workflow files.** That would take a stronger key. It opens one
   issue instead.
-- **Claude judges whether the map is still right, scripts only ask.** Checks on what it says
-  would need upkeep themselves. A review leaves a stamp with a reason in the commit, a hook
+- **Claude judges whether the map and the docs are still right, scripts only ask.** Checks on what they say
+  would need upkeep themselves. A review leaves a stamp for each, with a reason, in the commit, a hook
   asks for it before a push, and GitHub checks again. Everything counts as machinery except a
-  short list, so something new can't be forgotten.
+  short list, so something new can't be forgotten. One review covers both, because a second one would
+  have to work out the same change again.
