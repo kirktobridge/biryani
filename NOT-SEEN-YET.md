@@ -43,6 +43,8 @@ the docs only say what is built and what is planned. What isn't on it has been s
 - Sorting out a clash with `main`: a script now merges `main` before Claude starts. Before
   that Claude was told to, but wasn't allowed to, so every clash ended up with the owner
   ([Scheddy #76](https://github.com/kirktobridge/scheddy/pull/76))
+- Merging a chat's idea by itself after the loop had to fix something outside the backlog in it. Before,
+  that waited for the owner ([Scheddy #222](https://github.com/kirktobridge/scheddy/pull/222))
 
 ## How an app looks
 

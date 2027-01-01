@@ -17,9 +17,15 @@ if grep -qE '(^|/)(\.github|\.claude)/|(^|/)CLAUDE\.md$|^docs/AUTOMATION\.md$' <
 fi
 kind=$(kind_of "$BRANCH")
 if [[ -z "$kind" ]]; then hand_over "The loop doesn't know this kind of branch name, so you decide."; fi
-# An idea you talked through in a chat may only add to the backlog.
+# An idea you talked through in a chat may only add to the backlog. The loop's own fixes may
+# change more, such as a test that broke on main: those passed the checks and a review, like
+# any other change it makes.
 if is_chat_kind "$kind" && [[ -n "$(not_backlog <<< "$files")" ]]; then
-  hand_over 'This idea changes more than the backlog, so you decide.'
+  by_others=$(gh api --paginate "$repo/pulls/$PR/commits?per_page=100" --jq '.[] | select(.author.login != "github-actions[bot]") | .sha')
+  for commit in $by_others; do
+    changed=$(gh api --paginate "$repo/commits/$commit?per_page=100" --jq '.files[] | .filename, (.previous_filename // empty)')
+    if [[ -n "$(not_backlog <<< "$changed")" ]]; then hand_over 'The chat changed more than the backlog, so you decide.'; fi
+  done
 fi
 # land.sh puts it on main only if the checks ran on exactly this combination with main.
 land() { MERGED=$("$BIRYANI/scripts/land.sh"); }

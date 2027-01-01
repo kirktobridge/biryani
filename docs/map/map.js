@@ -168,7 +168,7 @@ merge:{up:'loop',title:'Merge',intro:'A plain script merges what passed. Anythin
  nodes:{
  i:to(0,0,'Tests and review'),
  au:[1,0,'if','Auto-merge\non?','','script','A project can turn it off, and then you merge everything yourself.'],
- ru:[2,0,'if','Touches its\nown rules?','','script','That means .github, .claude or CLAUDE.md. An interview idea may only change the backlog and plans. A branch name the loop does not know comes to you as well.'],
+ ru:[2,0,'if','Touches its\nown rules?','','script','That means .github, .claude or CLAUDE.md. A chat may only change the backlog and plans, but the loop\'s own fixes to it merge like any other. A branch name the loop does not know comes to you as well.'],
  h:[1,1,'doc','Handed to you','you are assigned','you','Being assigned is what sends you the notification.'],
  g:[2,1,'if','Tested with the\nnewest main?','','script','A script puts exactly the version that was reviewed on top of the newest main. Only the backlog may differ from what was tested. If main moves in that very moment, GitHub refuses it and the script starts over. If the item was changed while it was being built, it goes back to Claude. If it was put on hold, it comes to you, even while the chat\'s hold is still waiting to be merged.','scripts/land.sh'],
  rc:[1,2,'if','Do both pass\ntogether?','','script','If other backlog items landed since the review, Claude first compares them with the new ones, with one short question. What looks the same is saved on hold and you are asked. The next run does the project\'s own checks again, on the change and the newest main together. That takes a few minutes and no Claude. If your project has no list of checks, this step is skipped and you are told.','scripts/recheck.sh'],
