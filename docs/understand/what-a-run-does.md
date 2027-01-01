@@ -46,6 +46,12 @@ again after a skipped turn, a failure or a cancelled run. How often it does is `
   untested, and you get an issue that says the list is missing.
 - **Claude gets the log of a failed check.** It may not fetch that itself, so a script
   ([failed-log.sh](../../scripts/failed-log.sh)) puts the end of it ready before a fix.
+- **Only three kinds of pull request wait for you to merge them:** one that changes Claude's own rules
+  or automation (`.github`, `.claude`, `CLAUDE.md`), one where a chat itself changed more than the
+  backlog and plans, and one with a branch name the loop doesn't know. An item on hold, something
+  that keeps failing, or a merge that GitHub refuses comes to you too. A project can also turn
+  automatic merging off. If the loop has to fix something else to get a chat's idea through, such as
+  a test that broke on `main`, it still merges by itself.
 - **What you merge yourself on GitHub skips all that.**
 - **Changes to different backlog items don't conflict**, because each is a file of its own. Two
   different changes to the *same* item do, and go back to Claude.
